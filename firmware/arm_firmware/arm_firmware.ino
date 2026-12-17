@@ -97,7 +97,7 @@ void setup() {
 
   for (uint8_t i = 0; i < NUM_JOINTS; i++) {
     const JointConfig& c = JOINTS[i];
-    joints[i].begin(c.pin, c.minDeg, c.maxDeg, c.homeDeg, c.pulseAt0, c.pulseAt180);
+    joints[i].begin(c.pin, c.minDeg, c.maxDeg, c.restDeg, c.pulseAt0, c.pulseAt180);
   }
   // Servos stay DETACHED (no pulses, limp) until the Pi has checked that
   // we're compatible and sends ATTACH. Nothing moves until someone who
@@ -287,7 +287,7 @@ void sendTelemetry() {
   msg.end();
 }
 
-// Reply to HELLO: INFO,version,numJoints then LIM,index,min,max,home per joint.
+// Reply to HELLO: INFO,version,numJoints then LIM,index,min,max,rest per joint.
 void sendInfo() {
   msg.begin("INFO");
   msg.addText(FIRMWARE_VERSION);
@@ -298,7 +298,7 @@ void sendInfo() {
     msg.addUnsigned(i);
     msg.addDegrees(joints[i].minDeg());
     msg.addDegrees(joints[i].maxDeg());
-    msg.addDegrees(joints[i].homeDeg());
+    msg.addDegrees(joints[i].restDeg());
     msg.end();
   }
 }

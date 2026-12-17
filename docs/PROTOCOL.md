@@ -3,9 +3,14 @@
 Implemented in `robot_arm/hardware/protocol.py` (Pi),
 `firmware/arm_firmware/protocol.{h,cpp}` (Arduino) and mirrored in
 `robot_arm/hardware/sim_arduino.py` (simulator). **Protocol version = firmware
-MAJOR version** (currently 1). Change the protocol incompatibly → bump the
+MAJOR version** (currently 2). Change the protocol incompatibly → bump the
 major version in `config.h` *and* `firmware.expected_major_version` in
 `arm.yaml`.
+
+Version 2 changed the meaning of `LIM`'s last value from the joint's *home*
+angle to its *rest* angle (see below). Same fields, different meaning: exactly
+the kind of change the major version exists for. A Pi expecting 2 refuses
+firmware 1.x with "re-flash the Arduino" rather than misreading it.
 
 ## Physical layer
 
@@ -47,7 +52,7 @@ every command with exactly one `ACK,seq` or `NAK,seq,REASON`.
 | Command | Arguments | Allowed in firmware state | Effect |
 |---|---|---|---|
 | `HELLO` | – | any | Replies `INFO`, one `LIM` per joint, then `ACK` |
-| `ATTACH` | – | not `EST`/`FLT` | Start servo pulses at current positions; `DET` → `RDY` |
+| `ATTACH` | – | not `EST`/`FLT` | Start servo pulses at current positions (after a reboot: the rest pose); `DET` → `RDY` |
 | `DETACH` | – | any | Stop pulses (servos go **limp**); → `DET` unless latched |
 | `MOVE` | `a0,…,a(N-1),duration_ms` | `RDY`, `MOV` | Smooth move of all joints; → `MOV` |
 | `STOP` | – | any | Freeze all joints where they are; `MOV` → `RDY` |
@@ -75,7 +80,7 @@ starts moving.
 |---|---|---|
 | `BOOT` | `firmware_version` | Once, at the end of `setup()` |
 | `INFO` | `firmware_version, num_joints` | Reply to `HELLO` |
-| `LIM` | `joint, min_deg, max_deg, home_deg` | Reply to `HELLO`, one per joint |
+| `LIM` | `joint, min_deg, max_deg, rest_deg` | Reply to `HELLO`, one per joint. `rest_deg`: where the firmware assumes the joint is at power-up, so what it holds on the first `ATTACH` |
 | `ACK` | `seq` | Command accepted |
 | `NAK` | `seq, reason` | Command refused |
 | `TEL` | `state, fault, last_move_seq, moving, a0, …, a(N-1)` | Every 50 ms (20 Hz) |
@@ -116,18 +121,18 @@ sequenceDiagram
     participant Ard as Arduino
     Pi->>Ard: (open port → Uno resets)
     Note over Ard: bootloader ~1-2 s
-    Ard-->>Pi: $BOOT,1.0.0*0B
+    Ard-->>Pi: $BOOT,2.0.0*08
     Pi->>Ard: $HELLO,1*5F
-    Ard-->>Pi: $INFO,1.0.0,4*0B
+    Ard-->>Pi: $INFO,2.0.0,4*08
     Ard-->>Pi: $LIM,0,5.0,175.0,90.0*69  (…one per joint)
     Ard-->>Pi: $ACK,1*54
-    Note over Pi: verify version, joint count,<br/>arm.yaml limits ⊆ firmware limits
+    Note over Pi: verify version, joint count,<br/>arm.yaml limits ⊆ firmware limits,<br/>firmware rest pose = arm.yaml park pose
     Pi->>Ard: $CLEAR,2*47
     Ard-->>Pi: $ACK,2*..
     Pi->>Ard: $ATTACH,3*14
     Ard-->>Pi: $ACK,3*..
-    Ard-->>Pi: $TEL,RDY,0,0,0,90.0,90.0,90.0,90.0*..
-    Pi->>Ard: $MOVE,4,90.0,90.0,90.0,90.0,2000*27   (homing)
+    Ard-->>Pi: $TEL,RDY,0,0,0,90.0,140.0,40.0,90.0*13   (holding the rest pose)
+    Pi->>Ard: $MOVE,4,90.0,90.0,90.0,90.0,3750*24   (homing, slowly)
 ```
 
 ### Watchdog

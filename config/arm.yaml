@@ -35,7 +35,7 @@ safety:
 firmware:
   # The Pi refuses to run with firmware whose MAJOR version differs.
   # (Semantic versioning: major = protocol-breaking change.)
-  expected_major_version: 1
+  expected_major_version: 2
 
 # --- Joints --------------------------------------------------------------------
 # ORDER MATTERS: index 0 here is index 0 in every MOVE message and in the
@@ -44,8 +44,8 @@ firmware:
 # min/max_deg: soft limits enforced by the Pi. They must sit INSIDE the
 #   firmware's hard limits (the handshake checks this). Start conservative and
 #   widen them carefully once you've seen the arm move.
-# home_deg: pose the arm moves to after initialization. Should match the
-#   firmware's home so the servos don't jump when first attached.
+# home_deg: pose the arm moves to (slowly) after initialization, starting
+#   from the firmware's rest pose, which is the park pose below.
 # max_speed_dps: peak speed cap for this joint, whatever speed is requested.
 joints:
   - name: base         # yaw - rotates the whole arm (and the camera) left/right
@@ -73,7 +73,10 @@ joints:
 # Use from the shell with `goto <name>`. "home" is added automatically from
 # the joints' home_deg values.
 poses:
-  park: [90.0, 140.0, 40.0, 90.0]      # folded, resting pose used at shutdown
+  # Folded, resting pose used at shutdown. The firmware assumes the arm is
+  # here at power-up (restDeg in config.h), so change both together: the Pi
+  # refuses to start if they differ.
+  park: [90.0, 140.0, 40.0, 90.0]
   look_down: [90.0, 100.0, 70.0, 45.0]
   # These assume a bigger base angle turns the arm RIGHT and a bigger wrist
   # angle tilts the camera UP, the same convention as pan_sign/tilt_sign = 1.0

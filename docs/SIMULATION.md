@@ -147,8 +147,9 @@ Run through this in the simulator after any change to the firmware, the
 config or the supervisor, before trying it on the arm.
 
 1. **Startup.** Start the simulator, then the robot program. Expect: BOOT,
-   handshake, HOMING, READY. In `sim> status`, every joint's *actual* angle
-   is within a degree or two of *commanded*.
+   handshake, then the arm unfolds slowly from park to home (no jump), then
+   READY. In `sim> status`, every joint's *actual* angle is within a degree
+   or two of *commanded*.
 2. **Every pose.** `goto` each pose in `arm.yaml`, and watch that it points
    where its name says and doesn't hit the table (`sim> status` lists
    contacts, and the simulator prints a warning when the arm touches
@@ -265,14 +266,17 @@ the kind of thing it's for:
 4. **A dead camera buried the shell in tracebacks: fixed.** The vision thread
    printed a full traceback twice a second. Now: the traceback once, then a
    short line at 2, 4, 8, 16... failures, and a note when it recovers.
-5. **Startup snap: open.** Shutdown parks the arm at `[90, 140, 40, 90]` and
-   lets the servos go limp. At the next start, `ATTACH` makes the firmware
-   drive every servo to its home angle (90°), so shoulder and elbow jump 50°
-   at full speed, and the robot program reports READY before they physically
-   arrive (it only knows commanded angles). Watch the shoulder in the
-   simulator just after the handshake. Options: start the firmware at the
-   park pose instead of home and let the robot program home slowly from
-   there, or park at home. See `joint.cpp` (`Joint::attach`).
+5. **Startup lurch: fixed (firmware 2.0).** Shutdown parks the arm at
+   `[90, 140, 40, 90]` and lets the servos go limp, but the firmware assumed
+   the arm powered up at home. So on every start, `ATTACH` drove the shoulder
+   and elbow 50° at full speed (measured: up to 289°/s, against a homing
+   speed of 20°/s), and the robot program reported READY while the shoulder
+   was still at 116°. Now the firmware's power-up pose is the park pose
+   (`restDeg` in `config.h`), so `ATTACH` holds the arm where it lies and
+   homing is a slow, planned move (peak 22°/s, within 0.6° of home at READY).
+   The handshake refuses to start if `restDeg` and the park pose disagree,
+   and because `LIM` changed meaning, the firmware major version went to 2.
+   `test_startup_moves_slowly_from_park_to_home` measures this.
 
 ---
 

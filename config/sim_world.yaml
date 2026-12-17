@@ -19,7 +19,8 @@ run_dir: /tmp/armsim
 
 # Where the arm rests when the simulation starts (servo degrees, joint order
 # below). The program parks the arm in arm.yaml's "park" pose at shutdown, so
-# that's where a real arm usually is at power-on.
+# that's where a real arm is at power-on, and where the firmware assumes it is
+# (restDeg in config.h). Set something else here to see the jump that causes.
 initial_pose_deg: [90.0, 140.0, 40.0, 90.0]
 
 # --- The Arduino board -------------------------------------------------------------

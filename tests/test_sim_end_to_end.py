@@ -18,6 +18,7 @@ OpenGL (a display, or MUJOCO_GL=egl) and are skipped without it.
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import shutil
 import tempfile
 import threading
@@ -98,8 +99,18 @@ def world_with_camera() -> Iterator[World]:
     w.close()
 
 
-def connect_robot(world: World, vision: bool) -> System:
+#: Homing (and parking) at arm.yaml's careful 20 deg/s takes ~4 s each way.
+#: Most tests aren't about that, so they use this; the startup test doesn't.
+TEST_HOMING_SPEED_DPS = 120.0
+
+
+def connect_robot(
+    world: World, vision: bool, homing_speed_dps: float | None = TEST_HOMING_SPEED_DPS
+) -> System:
     cfg = load_config(DEFAULT_CONFIG_PATH)
+    if homing_speed_dps is not None:
+        motion = dataclasses.replace(cfg.motion, homing_speed_dps=homing_speed_dps)
+        cfg = dataclasses.replace(cfg, motion=motion)
     system = build_system(
         cfg, sim_arduino=False, sim_vision=False, no_vision=not vision, sim_world=world.run_dir
     )
@@ -138,15 +149,45 @@ def fault_code(system: System) -> FaultCode | None:
 # ----------------------------------------------------------------- normal operation
 
 
-def test_startup_homes_the_physical_arm(world: World, robot: System) -> None:
-    # The simulated arm starts resting in the park pose. ATTACH makes the
-    # servos jump to the firmware's home pose at full speed, and the Pi
-    # (which only knows COMMANDED angles) may report READY a few hundred ms
-    # before they physically arrive. See docs/SIMULATION.md, "Findings".
-    time.sleep(0.5)
-    for actual in world.actual_angles():
-        assert actual == pytest.approx(90.0, abs=1.5)
-    assert any("auto-reset" in e for e in world.events)  # opening the port reset the Uno
+def test_startup_moves_slowly_from_park_to_home(world: World) -> None:
+    # The simulated arm starts out resting in the park pose, where shutdown
+    # leaves the real one. The firmware assumes exactly that (its rest pose),
+    # so ATTACH holds the arm still, and homing is a planned move at
+    # motion.homing_speed_dps instead of a full-speed lurch. (Before firmware
+    # 2.0 the shoulder and elbow jumped 50 degrees at ~280 deg/s here.)
+    samples: list[tuple[float, list[float]]] = []
+    sampling = threading.Event()
+    sampling.set()
+
+    def sample() -> None:
+        sim_world = world.sim.world
+        while sampling.is_set():
+            samples.append(world.call(
+                lambda: (sim_world.time_s, [j.actual_deg for j in sim_world.joint_states()])
+            ))
+            time.sleep(0.005)
+
+    sampler = threading.Thread(target=sample, daemon=True)
+    sampler.start()
+    system = connect_robot(world, vision=False, homing_speed_dps=None)
+    try:
+        at_ready = world.actual_angles()
+        sampling.clear()
+        sampler.join(2)
+
+        for actual, home in zip(at_ready, system.config.home_pose, strict=True):
+            assert actual == pytest.approx(home, abs=1.5)  # READY means really there
+        peak = max(
+            abs(b - a) / (t1 - t0)
+            for (t0, before), (t1, after) in itertools.pairwise(samples)
+            if t1 - t0 > 0.002
+            for a, b in zip(before, after, strict=True)
+        )
+        assert peak < 2 * system.config.motion.homing_speed_dps, f"peak {peak:.0f} deg/s"
+        assert any("auto-reset" in e for e in world.events)  # opening the port reset the Uno
+    finally:
+        sampling.clear()
+        stop_system(system)
 
 
 def test_move_puts_the_joints_where_commanded(world: World, robot: System) -> None:

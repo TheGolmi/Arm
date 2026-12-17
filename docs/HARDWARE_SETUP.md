@@ -43,9 +43,14 @@ logic mistakes, wrong directions and collisions while nothing real can break.
   ground reference the signal wires are meaningless and servos jitter wildly.
 * Put a **physical switch** on the servo supply within reach. It's the real
   emergency stop.
-* Power up with the arm **resting near its home pose**. When the servos are
-  first attached, they go to home at full speed; no software can prevent that
-  first jump (hobby servos don't know where they are until the first pulse).
+* Power up with the arm **resting in its park pose** (`poses.park` in
+  `arm.yaml`, the pose `quit` leaves it in). When the servos are first
+  attached, the firmware holds them at that pose (`restDeg` in `config.h`),
+  then the Pi moves the arm home slowly. If the arm is somewhere else, the
+  servos jump to the park pose at full speed, and no software can prevent
+  that (hobby servos don't know where they are until the first pulse). So
+  the very first time, and after any crash, fold the arm into the park pose
+  by hand before powering the servos.
 
 ### Restarts and the Uno auto-reset
 
@@ -54,8 +59,8 @@ Nano**. That's handy for uploading sketches, but it means that every time the
 Pi program starts, the Arduino reboots, stops sending pulses for ~2 s (most
 servos go limp), and then waits, detached, for the Pi to `ATTACH`.
 
-* Start the program with the arm **resting or supported**. The shutdown
-  sequence (`quit`) parks it in exactly such a pose for this reason.
+* Start the program with the arm **resting in the park pose**. The shutdown
+  sequence (`quit`) leaves it in exactly that pose for this reason.
 * To make the Arduino survive Pi restarts, disable auto-reset with a
   **10 µF capacitor between RESET and GND**, and remove it when uploading new
   firmware. The Pi then sees no `BOOT` message, waits `serial.boot_wait_s`,
@@ -135,10 +140,11 @@ the Pi's folder in your local editor, with debugging, terminals and all.
 
 ### Stage 1: firmware alone (Arduino IDE Serial Monitor, 115200 baud, "Newline")
 
-- [ ] After reset you see `$BOOT,1.0.0*0B` followed by `$TEL,DET,...` lines.
+- [ ] After reset you see `$BOOT,2.0.0*08` followed by `$TEL,DET,...` lines.
 - [ ] `$HELLO,1*5F` → `INFO`, four `LIM` lines, `ACK`.
 - [ ] Take the servo horns off (or disconnect the linkage) for the first
-      power-up. `$ATTACH,3*14` → servos hum and hold.
+      power-up. `$ATTACH,3*14` → servos hum and hold their rest angles
+      (`restDeg` in `config.h`). Fit the horns with the arm in that pose.
 - [ ] Within 0.5 s telemetry shows `FLT,1`: the watchdog tripped because you
       stopped talking. **That's correct.** Send `$CLEAR,2*47`.
 
@@ -242,7 +248,8 @@ what's going on.
 | `CONFIG_MISMATCH ... major version` | Old firmware on the board | Re-flash `firmware/arm_firmware` |
 | `COMM_TIMEOUT` | Cable, USB hub power, Arduino hung | Try another cable/port; check `bad_lines` in the log |
 | Servos jitter at rest | No common ground, noisy supply, cheap servos | Ground, capacitor, shorter signal wires |
-| Arm jumps at power-up | Not resting near home when attached | Park it near home before powering servos |
+| Arm jumps at power-up | Not resting in the park pose when attached | Fold it into the park pose by hand before powering the servos |
+| `CONFIG_MISMATCH` ... "rest angle" | `restDeg` in `config.h` and `poses.park` in `arm.yaml` differ | Make them match, re-flash |
 | `vision failed to start` in the log | Hailo not installed/detected, wrong `.hef` path | `hailortcli fw-control identify`, `ls /usr/share/hailo-models` |
 | Camera not found | Ribbon cable backwards or loose (Pi 5 uses the smaller 22-pin connector) | Reseat; `rpicam-hello --list-cameras` |
 | `supervisor loop overran` warnings | Pi overloaded | Disable the video stream; check `top` |

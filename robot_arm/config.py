@@ -60,7 +60,7 @@ class SafetyConfig:
 
 @dataclass(frozen=True)
 class FirmwareConfig:
-    expected_major_version: int = 1
+    expected_major_version: int = 2
 
 
 @dataclass(frozen=True)

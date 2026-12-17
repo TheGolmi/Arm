@@ -450,11 +450,30 @@ class Supervisor:
                     f"joint '{joint.name}': arm.yaml range [{joint.min_deg}, {joint.max_deg}] "
                     f"exceeds firmware hard limits [{limit.min_deg}, {limit.max_deg}]",
                 )
-            if abs(joint.home_deg - limit.home_deg) > 0.5:
-                log.warning(
-                    "joint '%s': home in arm.yaml (%.1f) differs from firmware (%.1f); "
-                    "the servo may jump when first attached",
-                    joint.name, joint.home_deg, limit.home_deg,
+        self._verify_rest_pose(info)
+
+    def _verify_rest_pose(self, info: HandshakeInfo) -> None:
+        """Check the firmware's power-up pose is where shutdown leaves the arm.
+
+        ATTACH makes each servo hold the firmware's rest angle, and a hobby
+        servo gets there at FULL speed from wherever it really is. Shutdown
+        parks the arm and lets it go limp, so the next power-up finds it in
+        the park pose. If the firmware's rest pose differs, the arm would
+        lurch on every startup, so refuse to attach rather than lurch.
+        """
+        cfg = self._cfg
+        rest = tuple(limit.rest_deg for limit in info.limits)
+        if cfg.shutdown.park_pose is None:
+            log.info("no park pose configured; the firmware assumes the arm powers up at %s", rest)
+            return
+        park = cfg.poses[cfg.shutdown.park_pose]
+        for joint, park_deg, rest_deg in zip(cfg.joints, park, rest, strict=True):
+            if abs(park_deg - rest_deg) > 0.5:
+                raise _InitError(
+                    FaultCode.CONFIG_MISMATCH,
+                    f"joint '{joint.name}': the firmware's rest angle ({rest_deg:.1f}, restDeg "
+                    f"in config.h) differs from the park pose in arm.yaml ({park_deg:.1f}); "
+                    "the arm would jump at startup. Make them match and re-flash.",
                 )
 
     def _abort_if_estopped(self) -> None:
@@ -491,7 +510,9 @@ class Supervisor:
         if link.pop_boot_event() is not None:
             self._enter_fault(
                 FaultCode.ARDUINO_RESET,
-                "Arduino rebooted unexpectedly (usually a servo power brownout)",
+                "Arduino rebooted unexpectedly (usually a servo power brownout). Its servos "
+                "are limp: move the arm to its park pose by hand before 'reset', or it will "
+                "jump there",
             )
             return
 

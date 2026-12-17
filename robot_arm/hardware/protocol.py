@@ -112,12 +112,16 @@ class Info:
 
 @dataclass(frozen=True)
 class LimitInfo:
-    """Reply to HELLO (one per joint): the firmware's hard limits and home."""
+    """Reply to HELLO (one per joint): the firmware's hard limits and rest angle.
+
+    ``rest_deg`` is where the firmware assumes the joint is at power-up, so
+    the angle its servo holds when first attached (firmware 2.x and later).
+    """
 
     joint: int
     min_deg: float
     max_deg: float
-    home_deg: float
+    rest_deg: float
 
 
 @dataclass(frozen=True)
@@ -265,7 +269,7 @@ def parse_message(fields: Sequence[str]) -> Message:
                 joint=int(args[0]),
                 min_deg=float(args[1]),
                 max_deg=float(args[2]),
-                home_deg=float(args[3]),
+                rest_deg=float(args[3]),
             )
         if kind == "LOG":
             return LogMessage(text=",".join(args))

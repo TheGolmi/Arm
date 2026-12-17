@@ -25,7 +25,8 @@
 class Joint {
  public:
   // Store calibration and limits. Does NOT start sending pulses.
-  void begin(uint8_t pin, float minDeg, float maxDeg, float homeDeg,
+  // restDeg is where the arm is assumed to be until told otherwise.
+  void begin(uint8_t pin, float minDeg, float maxDeg, float restDeg,
              uint16_t pulseAt0, uint16_t pulseAt180);
 
   void attach();  // start sending pulses (servo holds / goes to position())
@@ -45,14 +46,14 @@ class Joint {
   float position() const { return current_; }  // COMMANDED position (no sensor!)
   float minDeg()   const { return minDeg_; }
   float maxDeg()   const { return maxDeg_; }
-  float homeDeg()  const { return homeDeg_; }
+  float restDeg()  const { return restDeg_; }
 
  private:
   uint16_t degToPulse(float deg) const;
 
   Servo servo_;
   uint8_t  pin_ = 0;
-  float    minDeg_ = 0.0f, maxDeg_ = 180.0f, homeDeg_ = 90.0f;
+  float    minDeg_ = 0.0f, maxDeg_ = 180.0f, restDeg_ = 90.0f;
   uint16_t pulseAt0_ = 500, pulseAt180_ = 2500;
 
   float current_ = 90.0f;  // where we're commanding the servo to be right now

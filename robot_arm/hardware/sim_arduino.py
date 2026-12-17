@@ -62,7 +62,7 @@ class _SimJoint:
 
     min_deg: float
     max_deg: float
-    home_deg: float
+    rest_deg: float  # where the joint is assumed to be at power-up
     current: float = 0.0
     start: float = 0.0
     target: float = 0.0
@@ -72,7 +72,7 @@ class _SimJoint:
     attached: bool = False
 
     def reset(self) -> None:
-        self.current = self.start = self.target = self.home_deg
+        self.current = self.start = self.target = self.rest_deg
         self.moving = False
         self.attached = False
 
@@ -101,6 +101,14 @@ class _SimJoint:
             self.current = self.start + (self.target - self.start) * smoothstep(t)
 
 
+def firmware_limits(cfg: ArmConfig) -> list[tuple[float, float, float]]:
+    """``(min_deg, max_deg, rest_deg)`` per joint, as a correctly built
+    firmware would have them: arm.yaml's limits, and its park pose as the
+    rest pose (home, if shutdown doesn't park)."""
+    park = cfg.poses[cfg.shutdown.park_pose] if cfg.shutdown.park_pose else cfg.home_pose
+    return [(j.min_deg, j.max_deg, rest) for j, rest in zip(cfg.joints, park, strict=True)]
+
+
 class SimulatedArduino:
     """Implements the ``Transport`` protocol by emulating the firmware."""
 
@@ -112,12 +120,12 @@ class SimulatedArduino:
     def __init__(
         self,
         limits: Sequence[tuple[float, float, float]],
-        firmware_version: str = "1.0.0",
+        firmware_version: str = "2.0.0",
         boot_delay_s: float = 0.3,
     ) -> None:
         """
         Args:
-            limits: ``(min_deg, max_deg, home_deg)`` per joint, i.e. what
+            limits: ``(min_deg, max_deg, rest_deg)`` per joint, i.e. what
                 would be compiled into the firmware's config.h.
             firmware_version: reported in BOOT/INFO.
             boot_delay_s: pretend bootloader delay after the port opens.
@@ -145,9 +153,8 @@ class SimulatedArduino:
 
     @classmethod
     def from_config(cls, cfg: ArmConfig, **kwargs: object) -> SimulatedArduino:
-        """A simulated board whose "compiled-in" limits match arm.yaml."""
-        limits = [(j.min_deg, j.max_deg, j.home_deg) for j in cfg.joints]
-        return cls(limits, **kwargs)  # type: ignore[arg-type]
+        """A simulated board whose "compiled-in" limits and rest pose match arm.yaml."""
+        return cls(firmware_limits(cfg), **kwargs)  # type: ignore[arg-type]
 
     # ------------------------------------------------------------------ Transport interface
 
@@ -284,7 +291,7 @@ class SimulatedArduino:
         elif cmd == Command.HELLO.value:
             self._send("INFO", self.firmware_version, len(self._joints))
             for i, j in enumerate(self._joints):
-                self._send("LIM", i, float(j.min_deg), float(j.max_deg), float(j.home_deg))
+                self._send("LIM", i, float(j.min_deg), float(j.max_deg), float(j.rest_deg))
             self._ack(seq)
         elif cmd == Command.ATTACH.value:
             if self._state in (FirmwareState.ESTOP, FirmwareState.FAULT):

@@ -46,14 +46,14 @@ def test_startup_handshakes_attaches_and_homes(rig: SimRig) -> None:
     status = rig.status
     assert status.state is ArmState.READY
     assert status.mode is ControlMode.MANUAL
-    assert status.firmware_version == "1.0.0"
+    assert status.firmware_version == "2.0.0"
     assert status.fault is None
     assert rig.sim.state is FirmwareState.READY
     assert rig.sim.joint_angles == pytest.approx(rig.cfg.home_pose)
 
 
 def test_wrong_firmware_major_version_is_refused(rig_factory: RigFactory) -> None:
-    rig = rig_factory(firmware_version="2.0.0")
+    rig = rig_factory(firmware_version="1.0.0")  # an Arduino that was never re-flashed
     assert rig.wait_state(ArmState.FAULT)
     assert rig.status.fault is not None
     assert rig.status.fault.code is FaultCode.CONFIG_MISMATCH
@@ -61,12 +61,41 @@ def test_wrong_firmware_major_version_is_refused(rig_factory: RigFactory) -> Non
 
 
 def test_config_wider_than_firmware_limits_is_refused(rig_factory: RigFactory) -> None:
-    narrow = [(40.0, 140.0, 90.0)] * 4  # firmware compiled with tighter limits than arm.yaml
+    park = (90.0, 140.0, 40.0, 90.0)
+    narrow = [(40.0, 140.0, rest) for rest in park]  # tighter limits than arm.yaml
     rig = rig_factory(firmware_limits=narrow)
     assert rig.wait_state(ArmState.FAULT)
     assert rig.status.fault is not None
     assert rig.status.fault.code is FaultCode.CONFIG_MISMATCH
     assert "exceeds firmware hard limits" in rig.status.fault.message
+
+
+def test_firmware_rest_pose_must_match_the_park_pose(rig_factory: RigFactory) -> None:
+    # Firmware built assuming the arm powers up at home, while shutdown leaves
+    # it parked: ATTACH would make the shoulder and elbow lurch 50 degrees.
+    cfg = make_config()
+    at_home = [(j.min_deg, j.max_deg, j.home_deg) for j in cfg.joints]
+    rig = rig_factory(cfg, firmware_limits=at_home)
+    assert rig.wait_state(ArmState.FAULT)
+    assert rig.status.fault is not None
+    assert rig.status.fault.code is FaultCode.CONFIG_MISMATCH
+    assert "rest angle" in rig.status.fault.message
+    assert rig.sim.state is FirmwareState.DETACHED  # refused BEFORE attaching
+
+
+def test_startup_homes_from_the_rest_pose(rig_factory: RigFactory) -> None:
+    # The firmware starts out holding the park pose. Homing must be a planned
+    # move from there, not an instant jump.
+    cfg = make_config()
+    rig = rig_factory(cfg)
+    seen: set[tuple[float, ...]] = set()
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline and not rig.supervisor.wait_for_state(ArmState.READY, 0):
+        seen.add(tuple(round(a) for a in rig.sim.joint_angles))
+        time.sleep(0.005)
+    assert (90, 140, 40, 90) in seen  # where it started
+    assert len(seen) > 3  # and the angles in between: a smooth move
+    assert rig.sim.joint_angles == pytest.approx(cfg.home_pose)
 
 
 # --- manual motion --------------------------------------------------------------------

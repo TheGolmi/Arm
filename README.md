@@ -149,7 +149,7 @@ armsim/                    The 3-D simulator (python -m armsim)
 config/arm.yaml            Every tunable value, commented
 config/sim_world.yaml      The 3-D simulator's settings: servos, camera, detector, person
 docs/                      ARCHITECTURE.md, PROTOCOL.md, HARDWARE_SETUP.md, SIMULATION.md
-tests/                     121 tests: unit, integration against --sim, and the 3-D simulator
+tests/                     123 tests: unit, integration against --sim, and the 3-D simulator
 ```
 
 ### Suggested reading order
@@ -269,8 +269,8 @@ of vision. Try your behavior in `--sim` first.
 ## Testing and code quality
 
 ```bash
-pytest                        # 121 tests, no hardware needed
-pytest --ignore-glob='tests/test_sim_*'   # the quick ones only (95 tests, ~20 s)
+pytest                        # 123 tests, no hardware needed
+pytest --ignore-glob='tests/test_sim_*'   # the quick ones only (97 tests, ~20 s)
 ruff check .                  # lint
 mypy robot_arm armsim tests   # static type checking
 ```
@@ -290,6 +290,10 @@ e-stop, crashing behaviors, lost vision, mismatched firmware.
 * Hobby servos have **no position feedback**. Reported angles are what the
   firmware *commanded*, not where the joint actually is. A blocked joint
   still "arrives".
+* Power up with the arm **in its park pose**, where `quit` leaves it. The
+  firmware assumes it's there (`restDeg` in `config.h`, checked against
+  `arm.yaml` at startup) and the Pi homes slowly from there. If the arm is
+  elsewhere, the servos jump to the park pose at full speed on first attach.
 * Power the servos from their **own supply** (never the Arduino's 5 V pin),
   with a common ground. Brownouts are the #1 cause of mysterious resets
   (reported as the `ARDUINO_RESET` fault).
@@ -308,7 +312,7 @@ e-stop, crashing behaviors, lost vision, mismatched firmware.
   port: handshake, moves, limits, e-stop, reset, unplugging, watchdog and
   autonomous tracking all behave as designed, and are covered by tests.
   [docs/SIMULATION.md](docs/SIMULATION.md#what-the-simulator-found) lists
-  what the simulator caught, and one open question (the startup snap).
+  what the simulator caught.
 * ⚠️ The real **Pi Camera / Hailo / serial-port** code paths
   (`vision/camera.py`, `vision/detector.py`, `interface/video_stream.py`,
   `SerialTransport`) follow the official picamera2/Hailo examples but could not

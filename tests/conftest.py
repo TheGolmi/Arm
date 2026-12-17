@@ -24,6 +24,7 @@ import pytest
 from robot_arm.config import ArmConfig, config_from_dict
 from robot_arm.core import ArmState, CommandResult, Request, Supervisor, SystemStatus
 from robot_arm.hardware import ArduinoLink, SimulatedArduino
+from robot_arm.hardware.sim_arduino import firmware_limits as sim_firmware_limits
 from robot_arm.vision import SimulatedVision
 
 # A config tuned for fast tests: quick moves, short timeouts.
@@ -98,11 +99,11 @@ def rig_factory() -> Iterator[RigFactory]:
         cfg: ArmConfig | None = None,
         *,
         firmware_limits: Sequence[tuple[float, float, float]] | None = None,
-        firmware_version: str = "1.0.0",
+        firmware_version: str = "2.0.0",
         with_vision: bool = True,
     ) -> SimRig:
         cfg = cfg or make_config()
-        limits = firmware_limits or [(j.min_deg, j.max_deg, j.home_deg) for j in cfg.joints]
+        limits = firmware_limits or sim_firmware_limits(cfg)
         sim = SimulatedArduino(limits, firmware_version=firmware_version, boot_delay_s=0.05)
         link = ArduinoLink(sim, command_timeout_s=cfg.serial.command_timeout_s)
         vision = None

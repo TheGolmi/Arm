@@ -3,15 +3,15 @@
 // =============================================================================
 #include "joint.h"
 
-void Joint::begin(uint8_t pin, float minDeg, float maxDeg, float homeDeg,
+void Joint::begin(uint8_t pin, float minDeg, float maxDeg, float restDeg,
                   uint16_t pulseAt0, uint16_t pulseAt180) {
   pin_ = pin;
   minDeg_ = minDeg;
   maxDeg_ = maxDeg;
-  homeDeg_ = homeDeg;
+  restDeg_ = restDeg;
   pulseAt0_ = pulseAt0;
   pulseAt180_ = pulseAt180;
-  current_ = start_ = target_ = homeDeg;
+  current_ = start_ = target_ = restDeg;  // the first ATTACH holds the arm here
   moving_ = false;
 }
 
@@ -23,8 +23,9 @@ void Joint::attach() {
   // Writing our position first means the very first pulse is the right one.
   //
   // (A hobby servo has no idea where it is until it gets its first pulse, and
-  // then it moves there at full speed. So power up the arm resting near its
-  // home pose; no software can fix that jump.)
+  // then it moves there at full speed. After power-up, position() is the
+  // REST pose from config.h, where the Pi's shutdown leaves the arm. If the
+  // arm is somewhere else, no software can prevent that jump.)
   servo_.writeMicroseconds(degToPulse(current_));
   // Pass our calibrated pulse range, otherwise the library clamps writes to
   // its default 544..2400 us window.

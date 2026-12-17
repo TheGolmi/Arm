@@ -88,6 +88,11 @@ def bench(library: Path) -> Bench:
     return Bench(library)
 
 
+#: config.h's rest pose (the park pose) and its pulse widths at 500-2500 us.
+REST_DEG = (90.0, 140.0, 40.0, 90.0)
+REST_PULSES = [1500, 2056, 944, 1500]
+
+
 def attached(bench: Bench) -> Bench:
     bench.send(Command.HELLO)
     bench.send(Command.ATTACH)
@@ -104,16 +109,21 @@ def test_hello_reports_version_and_limits(bench: Bench) -> None:
     messages = bench.send(Command.HELLO)
     info = next(m for m in messages if isinstance(m, Info))
     limits = [m for m in messages if isinstance(m, LimitInfo)]
-    assert info.firmware_version == "1.0.0" and info.num_joints == 4
+    assert info.firmware_version.startswith("2.") and info.num_joints == 4
     assert [(lim.min_deg, lim.max_deg) for lim in limits] == [
         (5.0, 175.0), (25.0, 155.0), (15.0, 165.0), (15.0, 165.0)
     ]
+    assert tuple(lim.rest_deg for lim in limits) == REST_DEG
     assert any(isinstance(m, Ack) for m in messages)
 
 
-def test_attach_sends_home_pulses(bench: Bench) -> None:
+def test_attach_holds_the_rest_pose(bench: Bench) -> None:
+    # The very first pulses must be the pose the arm is resting in, or the
+    # servos would jump there at full speed.
     attached(bench)
-    assert bench.pulses() == [1500, 1500, 1500, 1500]  # 90 deg = 1500 us
+    assert bench.pulses() == REST_PULSES
+    bench.run_with_heartbeat(200)
+    assert bench.pulses() == REST_PULSES  # and it stays there until told to move
 
 
 def test_move_is_smooth_and_reaches_target(bench: Bench) -> None:
@@ -135,7 +145,7 @@ def test_out_of_limit_move_is_refused_entirely(bench: Bench) -> None:
     nak = next(m for m in messages if isinstance(m, Nak))
     assert nak.reason == "LIMIT"
     bench.run_ms(600)
-    assert bench.pulses() == [1500, 1500, 1500, 1500]  # not even the valid joints moved
+    assert bench.pulses() == REST_PULSES  # not even the valid joints moved
 
 
 def test_watchdog_holds_position_when_pi_goes_silent(bench: Bench) -> None:
