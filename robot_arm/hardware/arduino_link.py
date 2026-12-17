@@ -243,6 +243,9 @@ class ArduinoLink:
         while self.pop_boot_event() is not None:
             pass
 
+    #: How long to wait for a reply to one HELLO before sending another.
+    HELLO_RETRY_S = 0.5
+
     def handshake(self, timeout: float) -> HandshakeInfo:
         """Send HELLO and collect the INFO + LIM replies.
 
@@ -250,13 +253,31 @@ class ArduinoLink:
         ``ACK``. Serial is ordered, so by the time the ACK completes our
         future, the reader thread has already queued the INFO and LIM lines.
 
+        HELLO is re-sent every ``HELLO_RETRY_S`` until ``timeout``: if the
+        Arduino has just reset (power glitch, reset button), its bootloader
+        silently swallows everything for about a second, and a single HELLO
+        sent in that window would never be answered. (Found with the 3-D
+        simulator: `reset` on the sim console, then `reset` in the shell.)
+
         Raises:
             LinkError: on timeout, NAK, or incomplete information.
         """
         while not self._handshake_messages.empty():  # discard anything stale
             self._handshake_messages.get_nowait()
 
-        self.command(Command.HELLO, timeout=timeout)
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            try:
+                self.command(Command.HELLO, timeout=max(0.05, min(self.HELLO_RETRY_S, remaining)))
+                break
+            except CommandRejected:
+                raise  # a NAK is a real answer; asking again won't change it
+            except LinkError:
+                # No reply yet, or the HELLO was lost when the board rebooted.
+                if time.monotonic() >= deadline:
+                    raise
+                log.debug("no reply to HELLO yet (Arduino still booting?); asking again")
 
         info: Info | None = None
         limits: dict[int, LimitInfo] = {}

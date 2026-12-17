@@ -14,8 +14,10 @@ starting point that shows how a robot control system is structured when it's
 done carefully. Every file opens with an explanation of what it does and *why*
 it's built that way. Look for `WHY:` comments on the non-obvious decisions.
 
-It includes a **complete simulator**, so you can run, debug and test everything
-on a laptop before the real arm ever moves.
+It includes **two simulators**, so you can run, debug and test everything on a
+laptop before the real arm ever moves: a quick built-in one (`--sim`), and a
+3-D physics simulator that runs your real Arduino firmware
+([docs/SIMULATION.md](docs/SIMULATION.md)).
 
 ---
 
@@ -66,6 +68,27 @@ thread by thread.
 In **VS Code**, open this folder, then use the Run & Debug panel's
 *"Run (full simulation)"* configuration. Breakpoints work in every thread.
 
+### The 3-D simulator: check it before the real arm moves
+
+![The 3-D simulator](docs/images/simulator.png)
+
+A physics model of the arm, a simulated Uno **running the real firmware**,
+and a rendered wrist camera. The robot program talks to it through a
+(virtual) serial port, exactly as it talks to the real arm:
+
+```bash
+sudo apt install g++                 # once: compiles the firmware for your PC
+pip install -e ".[dev,sim]"          # once: adds MuJoCo
+
+python -m armsim                     # terminal 1: the simulated arm (opens a window)
+python -m robot_arm --sim-world      # terminal 2: the robot program, unchanged
+```
+
+The simulator's `sim>` prompt injects failures (Arduino reset, unplugged USB,
+hung firmware, camera loss, shoves, payloads) so you can watch the robot
+program handle them. **[docs/SIMULATION.md](docs/SIMULATION.md)** has the
+details and a pre-flight checklist.
+
 For the real hardware, see **[docs/HARDWARE_SETUP.md](docs/HARDWARE_SETUP.md)**.
 
 ---
@@ -95,6 +118,7 @@ robot_arm/
 │   ├── detector.py        Hailo NPU object detection
 │   ├── pipeline.py        Camera → Hailo → latest result, on its own thread
 │   ├── sim_vision.py      Closed-loop fake camera for laptop development
+│   ├── sim_camera.py      Camera + detector that read from the 3-D simulator
 │   └── types.py           Detection / BoundingBox / VisionResult
 ├── autonomy/              ── autonomous mode ──
 │   ├── behavior.py        Behavior base class, context, plug-in registry
@@ -109,9 +133,23 @@ firmware/arm_firmware/     Arduino sketch (open arm_firmware.ino in the Arduino 
 ├── joint.h / joint.cpp    One servo: calibration + smooth (smoothstep) motion
 └── protocol.h / .cpp      Line framing, checksums, zero-allocation parsing
 
+armsim/                    The 3-D simulator (python -m armsim)
+├── simulation.py          Real-time loop: physics, firmware, serial port, camera, window
+├── firmware.py            Compiles firmware/arm_firmware for the PC and loads it
+├── firmware_host/         Stand-ins for Arduino.h / Servo.h, plus the C bridge
+├── arduino.py             The board: bootloader, auto-reset, UART speed, buffers
+├── serial_port.py         Virtual serial port (a pty) the robot program opens
+├── servo.py               Hobby-servo motor model: pulse width -> torque
+├── world.py               MuJoCo world: arm, servos, person, disturbances
+├── camera.py              Renders the wrist camera + simulated detections
+├── frame_server.py        Serves camera frames to the robot program
+├── console.py             The sim> prompt: inspect, inject faults
+└── models/arm_scene.xml   The arm, table and room (MuJoCo XML)
+
 config/arm.yaml            Every tunable value, commented
-docs/                      ARCHITECTURE.md, PROTOCOL.md, HARDWARE_SETUP.md
-tests/                     92 tests: unit + full-system integration against the simulator
+config/sim_world.yaml      The 3-D simulator's settings: servos, camera, detector, person
+docs/                      ARCHITECTURE.md, PROTOCOL.md, HARDWARE_SETUP.md, SIMULATION.md
+tests/                     121 tests: unit, integration against --sim, and the 3-D simulator
 ```
 
 ### Suggested reading order
@@ -231,10 +269,16 @@ of vision. Try your behavior in `--sim` first.
 ## Testing and code quality
 
 ```bash
-pytest               # 92 tests, ~15 s, no hardware needed
-ruff check .         # lint
-mypy robot_arm tests # static type checking
+pytest                        # 121 tests, no hardware needed
+pytest --ignore-glob='tests/test_sim_*'   # the quick ones only (95 tests, ~20 s)
+ruff check .                  # lint
+mypy robot_arm armsim tests   # static type checking
 ```
+
+The 3-D simulator tests (`tests/test_sim_*.py`, about a minute) run the real
+firmware and the robot program against the physics model. They are skipped
+if MuJoCo or g++ isn't installed, and the camera ones need a display (or
+`xvfb-run -a pytest`).
 
 The integration tests in `tests/test_supervisor_sim.py` run the real
 supervisor, link and protocol code against the simulated Arduino. That
@@ -259,9 +303,12 @@ e-stop, crashing behaviors, lost vision, mismatched firmware.
 * ✅ All Python code runs, and the test suite passes, in simulation.
 * ✅ The Arduino firmware compiles for the Uno (ATmega328P) with `avr-gcc`
   and no warnings, using about 37% of flash and 41% of RAM.
-* ✅ The firmware's C++ source, compiled for a PC with a stub Arduino layer,
-  was driven by the real Python supervisor over pipes: handshake, moves,
-  limits, e-stop, reset, watchdog and scan behavior all behaved as designed.
+* ✅ The firmware's C++ source, compiled for a PC, runs inside the 3-D
+  simulator, driven by the unchanged robot program over a virtual serial
+  port: handshake, moves, limits, e-stop, reset, unplugging, watchdog and
+  autonomous tracking all behave as designed, and are covered by tests.
+  [docs/SIMULATION.md](docs/SIMULATION.md#what-the-simulator-found) lists
+  what the simulator caught, and one open question (the startup snap).
 * ⚠️ The real **Pi Camera / Hailo / serial-port** code paths
   (`vision/camera.py`, `vision/detector.py`, `interface/video_stream.py`,
   `SerialTransport`) follow the official picamera2/Hailo examples but could not

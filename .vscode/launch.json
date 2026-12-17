@@ -14,6 +14,26 @@
             "console": "integratedTerminal"
         },
         {
+            // Start this first, then "Run (3-D simulator)". The sim> prompt
+            // appears in the integrated terminal.
+            "name": "Simulator (3-D)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "armsim",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Run (3-D simulator)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "robot_arm",
+            "args": ["--sim-world", "--log-level", "INFO"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
             "name": "Run (real Arduino, simulated vision)",
             "type": "debugpy",
             "request": "launch",

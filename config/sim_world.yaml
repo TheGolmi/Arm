@@ -1,0 +1,91 @@
+# =============================================================================
+# sim_world.yaml - the SIMULATED world (used only by `python -m armsim`).
+#
+# arm.yaml configures the robot PROGRAM. This file describes the physical
+# things that program controls: the servos, how they're wired, the Arduino
+# board, the camera and the scene. To make the simulator a faithful stand-in
+# for your arm, put YOUR hardware's numbers here (and the link lengths in
+# armsim/models/arm_scene.xml).
+#
+# Relative paths are resolved relative to this file's folder.
+# =============================================================================
+
+model: ../armsim/models/arm_scene.xml   # the MuJoCo scene (geometry, masses)
+firmware_sketch: ../firmware/arm_firmware  # compiled and run as-is (firmware in the loop)
+
+# The robot program finds the simulator here:
+#   serial port  <run_dir>/ttyACM0    camera  <run_dir>/camera.sock
+run_dir: /tmp/armsim
+
+# Where the arm rests when the simulation starts (servo degrees, joint order
+# below). The program parks the arm in arm.yaml's "park" pose at shutdown, so
+# that's where a real arm usually is at power-on.
+initial_pose_deg: [90.0, 140.0, 40.0, 90.0]
+
+# --- The Arduino board -------------------------------------------------------------
+board:
+  baud: 115200
+  bootloader_s: 1.0        # time from reset until setup() runs (Uno: about 1 s)
+  # An Uno resets whenever the serial port is opened (the "DTR auto-reset").
+  # Set false to simulate the 10 uF reset-capacitor fix in HARDWARE_SETUP.md.
+  reset_on_connect: true
+
+# --- Servos, in joint order (same order as arm.yaml and config.h) -------------
+# joint: joint name in the MJCF model.   pin: Arduino pin its signal wire is
+# on; must match config.h, or the joint simply won't move (as in real life).
+# The physical properties default to an MG996R at 6 V; the wrist is an
+# MG90S-class micro servo.
+servos:
+  - joint: base
+    pin: 3
+    stall_torque_nm: 1.0
+    no_load_speed_dps: 400.0
+  - joint: shoulder
+    pin: 5
+    stall_torque_nm: 1.0
+    no_load_speed_dps: 400.0
+  - joint: elbow
+    pin: 6
+    stall_torque_nm: 1.0
+    no_load_speed_dps: 400.0
+  - joint: wrist
+    pin: 9
+    stall_torque_nm: 0.2
+    no_load_speed_dps: 600.0
+  # Other per-servo options (defaults shown):
+  #   pulse_at_0_us: 500        the pulse at which THIS servo really sits at 0 deg
+  #   pulse_at_180_us: 2500     ...and at 180 deg (try 2400 to see a calibration error)
+  #   horn_offset_deg: 0.0      horn mounted one spline tooth off? try 7.5
+  #   deadband_us: 4.0
+  #   proportional_band_deg: 3.0
+  #   derivative_s: 0.02
+
+# --- Wrist camera (Pi Camera Module 3 stand-in) -----------------------------------
+camera:
+  enabled: true
+  name: wrist_cam          # camera name in the MJCF model
+  width: 640               # rendered image size; 16:9 keeps the Camera Module 3's
+  height: 360              #   66 x 41 degree field of view
+  fps: 30.0
+  segmentation_scale: 0.5  # detections are computed on a half-size render (faster)
+
+# --- Simulated object detector (stands in for the Hailo + YOLO) ---------------------
+# The simulator knows exactly which pixels belong to which object, so it
+# reports "ground truth" boxes, roughened up to behave like a real detector.
+detection:
+  objects:                 # MJCF body name -> label (use COCO names, as the Hailo model does)
+    person: person
+    cup: cup
+    ball: sports ball
+  score: 0.88              # typical confidence
+  score_noise: 0.04        # random variation of the confidence
+  bbox_noise: 0.004        # random jitter of box edges (fraction of the image)
+  miss_rate: 0.03          # fraction of frames where an object is randomly not detected
+  min_pixels: 40           # objects smaller than this (in the half-size render) aren't detected
+  seed: 1                  # random seed: same seed, same noise, repeatable runs
+
+# --- The person walking around the room ----------------------------------------------
+target:
+  body: person
+  mode: patrol             # patrol | wander | stop | hidden   (change live with `target ...`)
+  speed_mps: 0.6

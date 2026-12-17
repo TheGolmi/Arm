@@ -37,13 +37,23 @@ dev = [
     "mypy>=1.8",
     "types-PyYAML",
 ]
+# The 3-D simulator (python -m armsim). It also needs a C++ compiler (g++) to
+# build the Arduino firmware for your PC: sudo apt install g++
+sim = [
+    "mujoco>=3.2",
+]
 
 [project.scripts]
 # Lets you type `robot-arm --sim` instead of `python -m robot_arm --sim`.
 robot-arm = "robot_arm.app:main"
+arm-sim = "armsim.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["robot_arm*"]
+include = ["robot_arm*", "armsim*"]
+
+# Non-Python files the simulator needs at runtime.
+[tool.setuptools.package-data]
+armsim = ["models/*.xml", "firmware_host/*.h", "firmware_host/*.cpp"]
 
 # --- pytest -------------------------------------------------------------------
 [tool.pytest.ini_options]
@@ -73,4 +83,9 @@ check_untyped_defs = true
 # see them on a laptop. We import them lazily inside functions anyway.
 [[tool.mypy.overrides]]
 module = ["picamera2.*", "libcamera.*", "cv2.*", "serial.*"]
+ignore_missing_imports = true
+
+# MuJoCo (the 3-D simulator's physics engine) ships without type hints.
+[[tool.mypy.overrides]]
+module = ["mujoco", "mujoco.*"]
 ignore_missing_imports = true

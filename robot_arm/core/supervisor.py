@@ -390,6 +390,10 @@ class Supervisor:
             info = link.handshake(cfg.serial.handshake_timeout_s)
         except LinkError as exc:
             raise _InitError(FaultCode.HANDSHAKE_FAILED, f"no valid reply to HELLO: {exc}") from exc
+        # A BOOT that arrived before the handshake's reply came from the very
+        # boot we just shook hands with, so it isn't an "unexpected reset".
+        # (Serial is ordered: BOOT is sent at startup, before any reply.)
+        link.discard_boot_events()
         self._verify_firmware(info)
         self._firmware = info
         log.info("firmware %s, %d joints, limits verified", info.firmware_version, info.num_joints)
@@ -940,6 +944,9 @@ class Supervisor:
             # ourselves or the Arduino would fault halfway through parking.
             self._send_heartbeat(time.monotonic())
             if self._estop_flag.is_set():
+                return False
+            if not self._link.connected:
+                log.warning("serial link lost while parking")
                 return False
             telemetry = self._link.telemetry.get()
             halted = (FirmwareState.ESTOP, FirmwareState.FAULT)

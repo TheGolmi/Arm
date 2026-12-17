@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+import time
+from typing import Any
+
 import pytest
 
 from robot_arm.vision.detector import parse_nms_output
+from robot_arm.vision.pipeline import VisionPipeline
 from robot_arm.vision.types import BoundingBox, Detection, VisionResult
 
 LABELS = ["person", "bicycle", "car"]
@@ -45,3 +50,40 @@ def test_best_detection_filters_by_label_and_score() -> None:
     assert result.best("person").score == 0.8  # type: ignore[union-attr]
     assert result.best("person", min_score=0.9) is None
     assert result.best("dog") is None
+
+
+class _DeadCamera:
+    """A camera that fails every frame, like an unplugged ribbon cable."""
+
+    def start(self) -> None: ...
+
+    def capture_lores(self) -> Any:
+        raise RuntimeError("camera unplugged")
+
+    def stop(self) -> None: ...
+
+
+class _NullDetector:
+    input_size = (640, 640)
+
+    def detect(self, frame: Any) -> list[Detection]:
+        return []
+
+    def close(self) -> None: ...
+
+
+def test_a_dead_camera_logs_one_traceback_not_one_per_frame(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(VisionPipeline, "ERROR_BACKOFF_S", 0.01)
+    pipeline = VisionPipeline(_NullDetector, lambda size: _DeadCamera())
+    with caplog.at_level(logging.WARNING, logger="robot_arm.vision.pipeline"):
+        pipeline.start()
+        time.sleep(0.4)  # dozens of failed frames
+        pipeline.stop()
+
+    tracebacks = [r for r in caplog.records if r.exc_info]
+    one_liners = [r for r in caplog.records if not r.exc_info]
+    assert len(tracebacks) == 1
+    assert 2 <= len(one_liners) <= 8  # at 2, 4, 8, 16, 32... failures
+    assert pipeline.results.get() is None

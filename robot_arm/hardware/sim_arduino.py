@@ -138,6 +138,10 @@ class SimulatedArduino:
         self._open = False
         self._frozen = False
         self._unplugged = False
+        # While time.monotonic() is before this, the "bootloader" is running:
+        # the sketch hasn't started, and bytes we receive are thrown away.
+        self._bootloader_until = 0.0
+        self._booted = False  # has setup() run since the last reset?
 
     @classmethod
     def from_config(cls, cfg: ArmConfig, **kwargs: object) -> SimulatedArduino:
@@ -159,7 +163,7 @@ class SimulatedArduino:
         self._open = True
         self._stop.clear()
         # Opening the port resets a real Uno, so start from power-on state.
-        self._power_on_reset()
+        self._power_on_reset(self._boot_delay_s)
         self._thread = threading.Thread(target=self._run, name="sim-arduino", daemon=True)
         self._thread.start()
 
@@ -190,10 +194,15 @@ class SimulatedArduino:
         """Simulate a hung board: no telemetry, commands silently dropped."""
         self._frozen = frozen
 
-    def simulate_reset(self) -> None:
-        """Simulate a brownout: the board reboots and says BOOT again."""
-        self._power_on_reset()
-        self._send("BOOT", self.firmware_version)
+    def simulate_reset(self, bootloader_s: float = 0.0) -> None:
+        """Simulate a brownout: the board reboots and says BOOT again.
+
+        Args:
+            bootloader_s: how long the rebooted board stays silent, ignoring
+                everything sent to it, before the sketch starts and says
+                BOOT. A real Uno's bootloader takes about a second.
+        """
+        self._power_on_reset(bootloader_s)
 
     def simulate_unplug(self) -> None:
         """Simulate yanking the USB cable: reads/writes start failing."""
@@ -209,7 +218,7 @@ class SimulatedArduino:
 
     # ------------------------------------------------------------------ "firmware"
 
-    def _power_on_reset(self) -> None:
+    def _power_on_reset(self, bootloader_s: float) -> None:
         for joint in self._joints:
             joint.reset()
         self._state = FirmwareState.DETACHED
@@ -217,22 +226,29 @@ class SimulatedArduino:
         self._last_move_seq = 0
         with self._rx_lock:
             self._rx.clear()
+        # The loop thread sees this, waits it out, then sends BOOT (setup()).
+        self._bootloader_until = time.monotonic() + bootloader_s
+        self._booted = False
 
     def _send(self, *fields: object) -> None:
         self._tx.put(encode(list(fields)))
 
     def _run(self) -> None:
-        # setup()
-        if self._stop.wait(self._boot_delay_s):  # bootloader delay
-            return
-        self._send("BOOT", self.firmware_version)
-        now = time.monotonic()
-        last_motion = last_telemetry = self._last_rx = now
-
-        # loop(): same four jobs, in the same order, as the firmware.
+        last_motion = last_telemetry = 0.0
         while not self._stop.is_set():
             now = time.monotonic()
-            if self._frozen:
+            if now < self._bootloader_until:
+                # Bootloader: the sketch isn't running yet, and what we're
+                # sent is consumed by the bootloader, not queued for later.
+                with self._rx_lock:
+                    self._rx.clear()
+            elif not self._booted:
+                # setup()
+                self._booted = True
+                self._send("BOOT", self.firmware_version)
+                last_motion = last_telemetry = self._last_rx = now
+            # loop(): same four jobs, in the same order, as the firmware.
+            elif self._frozen:
                 with self._rx_lock:
                     self._rx.clear()  # a hung MCU's buffer just overflows
             else:

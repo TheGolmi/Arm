@@ -281,6 +281,15 @@ and failure handling can all be exercised on a laptop.
 where the arm-mounted camera points, so a tracking behavior visibly converges
 in simulation, just as it should on the real arm.
 
+The **3-D simulator** (`armsim/`, [SIMULATION.md](SIMULATION.md)) moves the
+seam further out, to the edge of the Pi itself. The robot program uses the
+real `SerialTransport` on a virtual serial port, and on the other end runs
+the real Arduino firmware, compiled for the PC, driving servos in a physics
+model. Only the camera and detector are swapped (`vision/sim_camera.py`), for
+ones that read rendered frames from the simulator. So the 3-D simulator
+exercises everything except the Pi's camera and Hailo drivers and the
+electrical side of the arm.
+
 ---
 
 ## 8. Known limitations / where to go next

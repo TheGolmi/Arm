@@ -75,8 +75,12 @@ joints:
 poses:
   park: [90.0, 140.0, 40.0, 90.0]      # folded, resting pose used at shutdown
   look_down: [90.0, 100.0, 70.0, 45.0]
-  look_left: [150.0, 90.0, 90.0, 90.0]
-  look_right: [30.0, 90.0, 90.0, 90.0]
+  # These assume a bigger base angle turns the arm RIGHT and a bigger wrist
+  # angle tilts the camera UP, the same convention as pan_sign/tilt_sign = 1.0
+  # below. If your servos are mounted the other way, swap these AND flip the
+  # signs. (`goto look_left` in the 3-D simulator shows which way is which.)
+  look_left: [30.0, 90.0, 90.0, 90.0]
+  look_right: [150.0, 90.0, 90.0, 90.0]
 
 # --- Motion defaults -------------------------------------------------------------
 motion:

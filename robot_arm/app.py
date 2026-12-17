@@ -3,9 +3,9 @@
 The composition root is the one place that knows about *every* concrete
 class and wires them together::
 
-    config ─► transport (serial or simulated)
+    config ─► transport (serial, simulated, or the 3-D simulator's port)
                  └─► ArduinoLink
-    config ─► vision (Hailo pipeline, simulated, or none)
+    config ─► vision (Hailo pipeline, simulated, 3-D simulator, or none)
     link + vision + config ─► Supervisor
     Supervisor ─► ArmShell
 
@@ -39,10 +39,17 @@ from robot_arm.hardware.transport import SerialTransport, Transport
 from robot_arm.interface.shell import ArmShell
 from robot_arm.interface.video_stream import VideoStreamServer
 from robot_arm.logging_setup import setup_logging
-from robot_arm.vision.pipeline import VisionPipeline, VisionSource
+from robot_arm.vision.camera import PiCamera
+from robot_arm.vision.detector import load_labels
+from robot_arm.vision.pipeline import Camera, VisionPipeline, VisionSource, hailo_vision
+from robot_arm.vision.sim_camera import SimCameraClient, SimDetector
 from robot_arm.vision.sim_vision import SimulatedVision
 
 log = logging.getLogger("robot_arm.app")
+
+#: Where the 3-D simulator (python -m armsim) puts its serial port and camera
+#: socket; must match run_dir in config/sim_world.yaml.
+DEFAULT_SIM_WORLD_DIR = Path("/tmp/armsim")
 
 
 @dataclass
@@ -71,29 +78,46 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="simulate only vision (use the real Arduino)")
     parser.add_argument("--no-vision", action="store_true",
                         help="run without vision at all (manual control only)")
+    parser.add_argument("--sim-world", nargs="?", type=Path, const=DEFAULT_SIM_WORLD_DIR,
+                        default=None, metavar="DIR",
+                        help="connect to the 3-D simulator (start `python -m armsim` first) "
+                             "instead of hardware; DIR is its run_dir (default: %(const)s)")
     parser.add_argument("--log-level", default=None,
                         help="console log level, e.g. INFO or DEBUG (default: from config)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.sim_world is not None and (args.sim or args.sim_arduino or args.sim_vision):
+        parser.error("--sim-world replaces the hardware itself; don't combine it with --sim*")
+    return args
 
 
 def build_system(
-    cfg: ArmConfig, *, sim_arduino: bool, sim_vision: bool, no_vision: bool
+    cfg: ArmConfig,
+    *,
+    sim_arduino: bool,
+    sim_vision: bool,
+    no_vision: bool,
+    sim_world: Path | None = None,
 ) -> System:
     """Create (but don't start) every component."""
-    transport: Transport = (
-        SimulatedArduino.from_config(cfg)
-        if sim_arduino
-        else SerialTransport(cfg.serial.port, cfg.serial.baud)
-    )
+    transport: Transport
+    if sim_arduino:
+        transport = SimulatedArduino.from_config(cfg)
+    elif sim_world is not None:
+        # The REAL serial code, pointed at the simulator's virtual port.
+        transport = SerialTransport(str(sim_world / "ttyACM0"), cfg.serial.baud)
+    else:
+        transport = SerialTransport(cfg.serial.port, cfg.serial.baud)
     link = ArduinoLink(transport, command_timeout_s=cfg.serial.command_timeout_s)
 
     vision: VisionSource | None = None
     if not no_vision:
         if sim_vision:
             vision = _make_sim_vision(cfg, link)
+        elif sim_world is not None:
+            vision = _sim_world_vision(cfg, sim_world)
         else:
-            vision = VisionPipeline(cfg.camera, cfg.vision)
+            vision = hailo_vision(cfg.camera, cfg.vision)
 
     supervisor = Supervisor(cfg, link, vision)
     return System(config=cfg, link=link, supervisor=supervisor, vision=vision)
@@ -122,6 +146,20 @@ def _make_sim_vision(cfg: ArmConfig, link: ArduinoLink) -> SimulatedVision:
     )
 
 
+def _sim_world_vision(cfg: ArmConfig, sim_world: Path) -> VisionPipeline:
+    """The real VisionPipeline, fed by the 3-D simulator's camera."""
+    camera = SimCameraClient(sim_world / "camera.sock", cfg.camera.hflip, cfg.camera.vflip)
+
+    def make_detector() -> SimDetector:
+        labels = load_labels(cfg.vision.labels_path)
+        return SimDetector(camera, labels, cfg.vision.score_threshold)
+
+    def make_camera(lores_size: tuple[int, int]) -> Camera:
+        return camera  # the simulator renders at its own size
+
+    return VisionPipeline(make_detector, make_camera)
+
+
 def start_system(system: System) -> None:
     """Start components in dependency order."""
     # Vision first: the camera and model take a moment to warm up. If it
@@ -138,7 +176,7 @@ def start_system(system: System) -> None:
         cfg.stream.enabled
         and isinstance(system.vision, VisionPipeline)
         and system.vision.running
-        and system.vision.camera is not None
+        and isinstance(system.vision.camera, PiCamera)  # the stream needs picamera2
     ):
         try:
             system.stream = VideoStreamServer(
@@ -194,19 +232,35 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 2
 
+    sim_world: Path | None = args.sim_world
+    if sim_world is not None and not (sim_world / "ttyACM0").exists():
+        print(
+            f"No simulator found at {sim_world}. Start it first, in another terminal:\n"
+            "    python -m armsim",
+            file=sys.stderr,
+        )
+        return 2
+
     log_file = setup_logging(cfg.logging, args.log_level)
     sim_arduino = args.sim or args.sim_arduino
     sim_vision = args.sim or args.sim_vision
     log.info(
-        "robot_arm %s starting (config=%s, sim_arduino=%s, sim_vision=%s, vision=%s)",
-        __version__, args.config, sim_arduino, sim_vision, not args.no_vision,
+        "robot_arm %s starting (config=%s, sim_arduino=%s, sim_vision=%s, vision=%s, "
+        "sim_world=%s)",
+        __version__, args.config, sim_arduino, sim_vision, not args.no_vision, sim_world,
     )
     print(f"Logging to {log_file}")
     if sim_arduino:
         print("SIMULATED ARDUINO: no servos will move.")
+    if sim_world is not None:
+        print(f"3-D SIMULATOR: using the virtual arm in {sim_world}, not real hardware.")
 
     system = build_system(
-        cfg, sim_arduino=sim_arduino, sim_vision=sim_vision, no_vision=args.no_vision
+        cfg,
+        sim_arduino=sim_arduino,
+        sim_vision=sim_vision,
+        no_vision=args.no_vision,
+        sim_world=sim_world,
     )
     _install_signal_handlers()
     try:

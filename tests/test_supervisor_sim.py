@@ -6,6 +6,7 @@ provoke safely on real hardware.
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 
@@ -26,7 +27,7 @@ from robot_arm.core import (
 )
 from robot_arm.hardware import FirmwareState
 from robot_arm.motion import MotionCommand
-from tests.conftest import RigFactory, SimRig
+from tests.conftest import RigFactory, SimRig, make_config
 
 
 def wait_until(predicate: Callable[[], bool], timeout: float = 5.0) -> bool:
@@ -154,6 +155,20 @@ def test_arduino_reboot_is_detected(rig: SimRig) -> None:
     assert rig.status.fault.code is FaultCode.ARDUINO_RESET
 
 
+def test_reset_while_the_arduino_bootloader_runs_recovers(rig: SimRig) -> None:
+    # A real reboot leaves the board silent for ~1 s while its bootloader
+    # runs. Telemetry stops, so the supervisor faults *before* BOOT arrives,
+    # and a reset requested right away sends HELLO into the bootloader, which
+    # swallows it. The handshake must keep asking until the sketch answers.
+    # (Found with the 3-D simulator; see docs/SIMULATION.md.)
+    rig.sim.simulate_reset(bootloader_s=1.0)
+    assert rig.wait_state(ArmState.FAULT, timeout=3.0)
+    assert rig.status.fault is not None
+    assert rig.status.fault.code is FaultCode.COMM_TIMEOUT  # still in the bootloader
+    assert rig.request(ResetRequest()).ok
+    assert rig.wait_state(ArmState.READY, timeout=5.0)
+
+
 def test_unplugged_usb_is_detected(rig: SimRig) -> None:
     rig.sim.simulate_unplug()
     assert rig.wait_state(ArmState.FAULT)
@@ -255,3 +270,21 @@ def test_shutdown_from_fault_does_not_move(rig: SimRig) -> None:
     before = rig.sim.joint_angles
     rig.supervisor.shutdown(timeout=5.0)
     assert rig.sim.joint_angles == pytest.approx(before)
+
+
+def test_shutdown_gives_up_parking_when_the_link_drops(rig_factory: RigFactory) -> None:
+    # A slow park (50 degrees at 20 deg/s = 2.5 s), and the USB cable is
+    # pulled partway through. Shutdown should notice at once, not sit out
+    # the whole park timeout talking to a dead port.
+    motion = {"default_speed_dps": 360, "homing_speed_dps": 20, "min_duration_s": 0.05}
+    rig = rig_factory(make_config({"motion": motion}))
+    assert rig.wait_state(ArmState.READY)
+    finished = threading.Thread(target=rig.supervisor.shutdown, kwargs={"timeout": 6.0})
+    finished.start()
+    time.sleep(0.3)
+    unplugged_at = time.monotonic()
+    rig.sim.simulate_unplug()
+    finished.join(timeout=6.0)
+    assert not finished.is_alive()
+    assert time.monotonic() - unplugged_at < 1.0
+    assert not rig.supervisor.running

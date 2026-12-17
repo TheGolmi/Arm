@@ -4,6 +4,11 @@ Bring the system up **one layer at a time**. Each step below proves one
 piece works before the next depends on it. When something goes wrong, you'll
 know exactly which layer to look at.
 
+**Before any of this**, run your firmware and config through the 3-D
+simulator's pre-flight checklist ([SIMULATION.md](SIMULATION.md)). Set the
+simulator's link lengths and servo specs to match your arm first. It catches
+logic mistakes, wrong directions and collisions while nothing real can break.
+
 ---
 
 ## 1. Wiring
