@@ -86,8 +86,11 @@ python -m robot_arm --sim-world      # terminal 2: the robot program, unchanged
 
 The simulator's `sim>` prompt injects failures (Arduino reset, unplugged USB,
 hung firmware, camera loss, shoves, payloads) so you can watch the robot
-program handle them. **[docs/SIMULATION.md](docs/SIMULATION.md)** has the
-details and a pre-flight checklist.
+program handle them. It can load **your own arm's URDF** (e.g. exported from
+CAD), and you can put **objects** on the table for the camera to detect;
+`python -m armsim --check` checks that the arm model matches the robot
+program. **[docs/SIMULATION.md](docs/SIMULATION.md)** has the details and a
+pre-flight checklist.
 
 For the real hardware, see **[docs/HARDWARE_SETUP.md](docs/HARDWARE_SETUP.md)**.
 
@@ -140,16 +143,24 @@ armsim/                    The 3-D simulator (python -m armsim)
 ├── arduino.py             The board: bootloader, auto-reset, UART speed, buffers
 ├── serial_port.py         Virtual serial port (a pty) the robot program opens
 ├── servo.py               Hobby-servo motor model: pulse width -> torque
-├── world.py               MuJoCo world: arm, servos, person, disturbances
+├── scene.py               Builds the world: room + arm (MJCF or URDF) + motors + camera + objects
+├── urdf.py                Loads a CAD-exported URDF: mesh paths, visuals, fixed links
+├── world.py               MuJoCo world: servo mapping, physics, person, objects, disturbances
 ├── camera.py              Renders the wrist camera + simulated detections
 ├── frame_server.py        Serves camera frames to the robot program
-├── console.py             The sim> prompt: inspect, inject faults
-└── models/arm_scene.xml   The arm, table and room (MuJoCo XML)
+├── console.py             The sim> prompt: inspect, move objects, inject faults
+├── check.py               python -m armsim --check: does the arm model match arm.yaml?
+└── models/                room.xml (floor, table, person), builtin_arm.xml (the stand-in arm)
+
+models/                    Your own arm and objects for the simulator (see models/README.md)
+├── example_arm/           Example CAD-style URDF arm: urdf/ + meshes/ (STL, millimetres)
+└── objects/               Meshes for sim_world.yaml `objects:` (bottle.stl)
 
 config/arm.yaml            Every tunable value, commented
-config/sim_world.yaml      The 3-D simulator's settings: servos, camera, detector, person
+config/sim_world.yaml      The 3-D simulator: arm model, servo wiring, camera, objects, person
+config/sim_world_urdf_example.yaml   The same, with the example URDF arm
 docs/                      ARCHITECTURE.md, PROTOCOL.md, HARDWARE_SETUP.md, SIMULATION.md
-tests/                     123 tests: unit, integration against --sim, and the 3-D simulator
+tests/                     171 tests: unit, integration against --sim, and the 3-D simulator
 ```
 
 ### Suggested reading order
@@ -269,7 +280,7 @@ of vision. Try your behavior in `--sim` first.
 ## Testing and code quality
 
 ```bash
-pytest                        # 123 tests, no hardware needed
+pytest                        # 171 tests, no hardware needed
 pytest --ignore-glob='tests/test_sim_*'   # the quick ones only (97 tests, ~20 s)
 ruff check .                  # lint
 mypy robot_arm armsim tests   # static type checking

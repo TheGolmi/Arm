@@ -1,0 +1,87 @@
+# =============================================================================
+# sim_world_urdf_example.yaml - the simulator with an arm loaded from a URDF.
+#
+#   python -m armsim --config config/sim_world_urdf_example.yaml --check
+#   python -m armsim --config config/sim_world_urdf_example.yaml
+#
+# A worked example of "Using your own arm" (docs/SIMULATION.md). The arm in
+# models/example_arm/ is written the way CAD exporters write URDFs; copy this
+# file, point `arm: model:` at YOUR URDF and redo the `servos:` and `camera:`
+# mapping below. Everything not set here takes its default; see
+# sim_world.yaml for every option, explained.
+# =============================================================================
+
+room: ../armsim/models/room.xml
+firmware_sketch: ../firmware/arm_firmware
+run_dir: /tmp/armsim
+
+arm:
+  model: ../models/example_arm/urdf/example_arm.urdf
+  mount_pos: [0.0, 0.0, 0.75]   # base_link's origin goes here: on the table top
+  # The meshes are found via their package://example_arm/... paths (the
+  # folder above urdf/ is called example_arm). If yours aren't found, set:
+  # mesh_dir: ../models/example_arm/meshes
+
+initial_pose_deg: [90.0, 140.0, 40.0, 90.0]   # arm.yaml's park pose
+
+# --- Joint -> servo mapping ---------------------------------------------------------
+# For each servo, in the order arm.yaml and config.h list them:
+#   joint      the URDF <joint name=...>
+#   zero_deg   the servo angle at which that joint is at 0, i.e. in the pose
+#              the arm was drawn in CAD (here: pointing straight up)
+#   direction  +1 if a BIGGER servo angle turns the joint the way its URDF
+#              <axis> says is positive, -1 if the other way
+# What the robot program expects (and `--check` verifies):
+#   base     bigger angle -> arm turns RIGHT (seen from behind)
+#   shoulder bigger angle -> upper arm leans FORWARD
+#   elbow    bigger angle -> forearm raises UP
+#   wrist    bigger angle -> camera tilts UP
+# The URDF's gripper_finger joint isn't listed, so it's locked in place.
+servos:
+  - joint: waist           # axis +z: positive = turn LEFT, so direction -1
+    pin: 3
+    zero_deg: 90
+    direction: -1
+  - joint: shoulder_pitch  # axis +y: positive = lean forward, so direction +1
+    pin: 5
+    zero_deg: 90
+    direction: 1
+  - joint: elbow_pitch     # 0 = forearm straight up; the servo's 90 deg
+    pin: 6                 # (forearm level) is +90 deg of joint, so zero_deg
+    zero_deg: 180          # = 90 + 90; positive joint = forearm DOWN, so -1
+    direction: -1
+  - joint: wrist_pitch     # axis +y: positive = tilt down, so direction -1
+    pin: 9
+    zero_deg: 90
+    direction: -1
+    stall_torque_nm: 0.2
+    no_load_speed_dps: 600.0
+    armature: 0.001
+    frictionloss: 0.02
+
+# --- Camera -----------------------------------------------------------------------------
+# camera_link's frame is the wrist's: in the CAD pose (arm straight up) its
+# +z points along the wrist, out of the lens, and its -x points to what is
+# the top of the image once the arm is in its home pose.
+camera:
+  mount_body: camera_link
+  pos: [-0.002, 0.0, 0.008]   # the lens tip
+  forward: [0.0, 0.0, 1.0]
+  up: [-1.0, 0.0, 0.0]
+
+objects:
+  - name: cup
+    shape: cylinder
+    size: [0.04, 0.045]
+    pos: [0.32, 0.28, 0.795]
+    rgba: [0.95, 0.95, 0.95, 1]
+    mass: 0.15
+    detect_as: cup
+  - name: bottle
+    shape: mesh
+    mesh: ../models/objects/bottle.stl
+    scale: 0.001
+    pos: [0.42, -0.32, 0.75]
+    rgba: [0.2, 0.6, 0.35, 1]
+    mass: 0.3
+    detect_as: bottle

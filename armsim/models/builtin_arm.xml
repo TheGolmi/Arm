@@ -1,0 +1,107 @@
+<!--
+  builtin_arm.xml - the simulator's stand-in 4-DOF arm (MJCF).
+
+  Used when config/sim_world.yaml says `arm: model: ...builtin_arm.xml`.
+  To simulate YOUR arm, point that at your arm's URDF instead (see
+  docs/SIMULATION.md, "Using your own arm"). This file is also a readable
+  reference for what the simulator needs from an arm model:
+
+    * one hinge JOINT per servo (names are mapped to Arduino pins in
+      sim_world.yaml; any other joints are locked in place),
+    * a BODY to mount the camera on (sim_world.yaml `camera: mount_body`),
+    * sensible masses, so gravity loads the servos realistically.
+
+  The simulator adds the rest: it places the arm on the table, adds a motor
+  per servo, the camera, and the servos' gearbox friction and inertia.
+
+  ============================  MATCH THIS TO YOUR ARM  =========================
+  The link lengths and masses below are plausible placeholders for a desktop
+  arm built from MG996R-class servos. Pivot-to-pivot distances matter most.
+
+  Coordinate frame: x points FORWARD, y LEFT, z UP. Units: metres, kg, degrees.
+  The arm's base sits at the origin of this file; sim_world.yaml decides where
+  that is in the room (`arm: mount_pos`).
+
+  Joint zero = servo at 90 degrees (the home pose): upper arm vertical, forearm
+  horizontal and pointing forward, camera looking straight ahead.
+
+  Joint axes are chosen so that INCREASING a servo angle does what the Pi's
+  code assumes (see center_on_target.py / sim_vision.py):
+    base      +  ->  arm (and camera) turn RIGHT   (axis 0 0 -1)
+    shoulder  +  ->  upper arm leans FORWARD       (axis 0 1 0)
+    elbow     +  ->  forearm raises UP             (axis 0 -1 0)
+    wrist     +  ->  camera tilts UP               (axis 0 -1 0)
+  The simulator's model check (docs/SIMULATION.md) prints which way each
+  servo really turns.
+  ==============================================================================
+-->
+<mujoco model="builtin_arm">
+  <compiler angle="degree" autolimits="true"/>
+
+  <asset>
+    <material name="servo" rgba="0.12 0.12 0.13 1"/>
+    <material name="bracket" rgba="0.85 0.86 0.88 1" specular="0.6" shininess="0.6"/>
+    <material name="pcb" rgba="0.1 0.45 0.25 1"/>
+    <material name="lens" rgba="0.05 0.05 0.08 1" specular="0.9" shininess="0.9"/>
+  </asset>
+
+  <default>
+    <!-- Mechanical range of each joint (the servos themselves do 0..180). -->
+    <joint type="hinge" range="-90 90"/>
+    <geom material="bracket" friction="0.8 0.01 0.001" solref="0.005 1"/>
+    <default class="visual">
+      <geom contype="0" conaffinity="0"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <!-- The base plate is screwed to the table top. -->
+    <body name="arm_base">
+      <geom name="base_plate" type="cylinder" pos="0 0 0.01" size="0.065 0.01" material="servo"/>
+
+      <!-- Joint 0: base yaw. EDIT: shoulder pivot height above the table = 0.02 + 0.08 -->
+      <body name="turntable" pos="0 0 0.02">
+        <joint name="base" axis="0 0 -1"/>
+        <inertial pos="0 0 0.03" mass="0.15" diaginertia="2e-4 2e-4 2e-4"/>
+        <geom name="turntable" type="cylinder" pos="0 0 0.025" size="0.045 0.025"/>
+        <geom name="shoulder_bracket_l" type="box" pos="0 0.03 0.065" size="0.02 0.003 0.025"/>
+        <geom name="shoulder_bracket_r" type="box" pos="0 -0.03 0.065" size="0.02 0.003 0.025"/>
+
+        <!-- Joint 1: shoulder pitch. EDIT: upper arm length (shoulder to elbow) = 0.12 -->
+        <body name="upper_arm" pos="0 0 0.08">
+          <joint name="shoulder" axis="0 1 0"/>
+          <inertial pos="0 0 0.05" mass="0.08" diaginertia="9e-5 9e-5 1e-5"/>
+          <geom name="shoulder_servo" type="box" size="0.02 0.019 0.01" material="servo"/>
+          <geom name="upper_arm_l" type="box" pos="0 0.022 0.06" size="0.012 0.002 0.06"/>
+          <geom name="upper_arm_r" type="box" pos="0 -0.022 0.06" size="0.012 0.002 0.06"/>
+
+          <!-- Joint 2: elbow pitch. EDIT: forearm length (elbow to wrist) = 0.10 -->
+          <body name="forearm" pos="0 0 0.12">
+            <joint name="elbow" axis="0 -1 0"/>
+            <inertial pos="0.03 0 0" mass="0.095" diaginertia="1e-5 7e-5 7e-5"/>
+            <geom name="elbow_servo" type="box" size="0.01 0.019 0.02" material="servo"/>
+            <geom name="forearm" type="box" pos="0.055 0 0" size="0.045 0.012 0.006"/>
+
+            <!-- Joint 3: wrist pitch (tilts the camera). EDIT: wrist to camera = 0.04 -->
+            <body name="wrist" pos="0.10 0 0">
+              <joint name="wrist" axis="0 -1 0"/>
+              <inertial pos="0.015 0 0" mass="0.03" diaginertia="2e-6 6e-6 6e-6"/>
+              <geom name="wrist_servo" type="box" size="0.006 0.012 0.011" material="servo"/>
+              <geom name="wrist_link" type="box" pos="0.022 0 0" size="0.016 0.01 0.003"/>
+
+              <!-- Pi Camera Module 3: 25 x 24 mm board, lens facing forward.
+                   The simulator adds the camera itself to this body
+                   (sim_world.yaml, `camera: mount_body / pos / forward / up`). -->
+              <body name="camera_mount" pos="0.04 0 0">
+                <inertial pos="0 0 0" mass="0.012" diaginertia="1e-6 1e-6 1e-6"/>
+                <geom name="camera_board" type="box" size="0.003 0.0125 0.012" material="pcb"/>
+                <geom name="camera_lens" class="visual" type="cylinder" pos="0.005 0 0.002"
+                      zaxis="1 0 0" size="0.004 0.003" material="lens"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

@@ -2,8 +2,11 @@
 
 The convention tests matter most: they pin down that the simulated arm
 moves the way the robot program's behaviors assume (bigger base angle =
-camera turns right, bigger wrist angle = camera tilts up). If you edit the
-model to match your arm, these tell you whether the conventions still hold.
+camera turns right, bigger wrist angle = camera tilts up). Every test runs
+twice: with the built-in MJCF arm and with the example URDF arm, which is
+the same arm drawn the CAD way (different joint zeros and axes), mapped to
+servos in config/sim_world_urdf_example.yaml. Add your own config to
+ARM_CONFIGS and these tell you whether your mapping is right.
 """
 
 from __future__ import annotations
@@ -13,8 +16,10 @@ import pytest
 
 pytest.importorskip("mujoco")
 
-from armsim.config import load_sim_config  # noqa: E402
+from armsim.config import CONFIG_DIR, load_sim_config  # noqa: E402
 from armsim.world import World  # noqa: E402
+
+ARM_CONFIGS = ["sim_world.yaml", "sim_world_urdf_example.yaml"]
 
 HOME_PULSES = [1500, 1500, 1500, 1500]
 
@@ -23,9 +28,9 @@ def pulse(deg: float) -> int:
     return round(500 + 2000 * deg / 180)
 
 
-@pytest.fixture
-def world() -> World:
-    w = World(load_sim_config())
+@pytest.fixture(params=ARM_CONFIGS)
+def world(request: pytest.FixtureRequest) -> World:
+    w = World(load_sim_config(CONFIG_DIR / request.param))
     w.set_pose((90.0, 90.0, 90.0, 90.0))
     return w
 

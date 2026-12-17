@@ -313,7 +313,8 @@ class Simulation:
 
     def set_payload(self, kilograms: float) -> None:
         self.world.set_payload(kilograms)
-        self.event(f"payload on the camera mount: {kilograms:.3f} kg")
+        link = self.cfg.arm.payload_body or self.cfg.camera.mount_body
+        self.event(f"payload on {link}: {kilograms:.3f} kg")
 
     def target(self, words: list[str]) -> str:
         person = self.world.person
@@ -330,6 +331,26 @@ class Simulation:
                 f"usage: target [{'|'.join(TARGET_MODES)}] | target at X Y | target speed M_PER_S"
             )
         return person.describe()
+
+    def objects_report(self) -> str:
+        """The configured objects and where they are now (`objects` command)."""
+        states = self.world.object_states()
+        if not states:
+            return "No objects configured (add them under `objects:` in sim_world.yaml)."
+        lines = ["Object        detected as     where (x, y, z in metres)"]
+        for o in states:
+            x, y, z = o.position
+            kind = "" if o.movable else "  (fixed)"
+            lines.append(f"{o.name:<13} {o.label or '-':<15} {x:6.2f} {y:6.2f} {z:6.2f}{kind}")
+        return "\n".join(lines)
+
+    def place_object(self, name: str, x: float, y: float, z: float | None = None) -> None:
+        try:
+            self.world.place(name, x, y, z)
+        except ValueError as exc:
+            raise SimulationError(str(exc)) from None
+        where = f"({x:.2f}, {y:.2f}" + (f", {z:.2f})" if z is not None else ")")
+        self.event(f"placed {name} at {where}")
 
     def describe(self) -> str:
         """Multi-line status report (the console's `status` command)."""
@@ -351,15 +372,23 @@ class Simulation:
         else:
             lines.append("Camera      disabled")
         lines.append(f"Person      {self.world.person.describe()}")
+        if self.world.object_states():
+            where = ", ".join(
+                f"{o.name} ({o.position[0]:.2f}, {o.position[1]:.2f}, {o.position[2]:.2f})"
+                for o in self.world.object_states()
+            )
+            lines.append(f"Objects     {where}")
         if self.world.payload_kg:
             lines.append(f"Payload     {self.world.payload_kg:.3f} kg")
-        lines.append("Joint      pin  pulse    commanded  actual   error   load")
-        for j in self.world.joint_states():
+        joints = self.world.joint_states()
+        w = max(10, *(len(j.name) for j in joints))  # URDF joint names can be long
+        lines.append(f"{'Joint':<{w}} pin  pulse    commanded  actual   error   load")
+        for j in joints:
             if j.commanded_deg is None:
-                lines.append(f"{j.name:<10} {j.pin:>3}  (none)   limp       {j.actual_deg:6.1f}")
+                lines.append(f"{j.name:<{w}} {j.pin:>3}  (none)   limp       {j.actual_deg:6.1f}")
             else:
                 lines.append(
-                    f"{j.name:<10} {j.pin:>3}  {j.pulse_us:4d} us  {j.commanded_deg:7.1f}  "
+                    f"{j.name:<{w}} {j.pin:>3}  {j.pulse_us:4d} us  {j.commanded_deg:7.1f}  "
                     f"{j.actual_deg:7.1f}  {j.actual_deg - j.commanded_deg:+6.1f}  {j.load:5.0%}"
                 )
         contacts = ", ".join(f"{a}/{b}" for a, b in sorted(self._contacts)) or "none"
@@ -393,7 +422,9 @@ class Simulation:
 
     def _make_camera(self) -> CameraSensor:
         try:
-            return CameraSensor(self.world.model, self.cfg.camera, self.cfg.detection)
+            return CameraSensor(
+                self.world.model, self.cfg.camera, self.cfg.detection, self.world.scene.labels
+            )
         except Exception as exc:
             raise SimulationError(
                 f"could not create an OpenGL context to render the camera ({exc}).\n"

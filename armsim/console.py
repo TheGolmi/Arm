@@ -98,10 +98,31 @@ class SimConsole(cmd.Cmd):
         words = shlex.split(arg)
         print(self.sim.call(lambda: self.sim.target(words)))
 
+    def do_objects(self, arg: str) -> None:
+        """objects
+        List the objects from sim_world.yaml, what the detector calls them,
+        and where they are now."""
+        print(self.sim.call(self.sim.objects_report))
+
+    def do_place(self, arg: str) -> None:
+        """place NAME X Y [Z]
+        Move an object to (X, Y) metres, upright, e.g. `place cup 0.3 -0.2`
+        (X forward from the arm, Y to its left). Without Z it keeps its
+        configured height (standing on the table, for the cup)."""
+        words = shlex.split(arg)
+        if len(words) not in (3, 4):
+            print("usage: place NAME X Y [Z]")
+            return
+        name, x, y = words[0], float(words[1]), float(words[2])
+        z = float(words[3]) if len(words) == 4 else None
+        self.sim.call(lambda: self.sim.place_object(name, x, y, z))
+
     def do_push(self, arg: str) -> None:
         """push JOINT TORQUE_NM [SECONDS]
         Apply an outside torque to a joint (someone bumps the arm), e.g.
-        `push shoulder 0.8 1`. The servo fights back; watch `status`."""
+        `push shoulder 0.8 1` (JOINT as named in sim_world.yaml's servos).
+        Positive pushes toward bigger servo angles. The servo fights back;
+        watch `status`."""
         words = shlex.split(arg)
         if len(words) not in (2, 3):
             print("usage: push JOINT TORQUE_NM [SECONDS]")
@@ -112,7 +133,7 @@ class SimConsole(cmd.Cmd):
 
     def do_payload(self, arg: str) -> None:
         """payload KG
-        Hang extra mass on the camera mount (e.g. a future gripper) and see how
+        Hang extra mass on the camera's link (e.g. a future gripper) and see how
         far the joints sag below their commanded angles. `payload 0` removes it."""
         if not arg.strip():
             print("usage: payload KG")

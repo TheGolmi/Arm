@@ -33,7 +33,7 @@ pytest.importorskip("mujoco")
 if not any(shutil.which(c) for c in ("g++", "clang++", "c++")):
     pytest.skip("needs a C++ compiler", allow_module_level=True)
 
-from armsim.config import load_sim_config  # noqa: E402
+from armsim.config import CONFIG_DIR, load_sim_config  # noqa: E402
 from armsim.simulation import Simulation  # noqa: E402
 from robot_arm.app import System, build_system, start_system, stop_system  # noqa: E402
 from robot_arm.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
@@ -63,10 +63,10 @@ needs_gl = pytest.mark.skipif(not _gl_available(), reason="needs OpenGL for came
 class World:
     """A running simulator, on a background thread."""
 
-    def __init__(self, camera: bool) -> None:
+    def __init__(self, camera: bool, config: str = "sim_world.yaml") -> None:
         # A short private run_dir (Unix socket paths are limited to ~100 chars).
         self.run_dir = Path(tempfile.mkdtemp(prefix="armsim-"))
-        cfg = dataclasses.replace(load_sim_config(), run_dir=self.run_dir)
+        cfg = dataclasses.replace(load_sim_config(CONFIG_DIR / config), run_dir=self.run_dir)
         self.events: list[str] = []
         self.sim = Simulation(cfg, viewer=False, camera=camera, on_event=self.events.append)
         self._thread = threading.Thread(target=self.sim.run, name="sim", daemon=True)
@@ -95,6 +95,14 @@ def world() -> Iterator[World]:
 @pytest.fixture
 def world_with_camera() -> Iterator[World]:
     w = World(camera=True)
+    yield w
+    w.close()
+
+
+@pytest.fixture
+def urdf_world_with_camera() -> Iterator[World]:
+    """The example URDF arm (models/example_arm), as your own arm would be set up."""
+    w = World(camera=True, config="sim_world_urdf_example.yaml")
     yield w
     w.close()
 
@@ -295,5 +303,47 @@ def test_losing_the_camera_drops_back_to_manual(world_with_camera: World) -> Non
             lambda: status(system).mode is ControlMode.MANUAL, 5
         ), "autonomy kept running without camera frames"
         assert status(system).state is not ArmState.FAULT  # degrade, not fault
+    finally:
+        stop_system(system)
+
+
+@needs_gl
+def test_the_robot_program_detects_configured_objects(world_with_camera: World) -> None:
+    # The cup from sim_world.yaml `objects:` stands on the table, front left.
+    world = world_with_camera
+    system = connect_robot(world, vision=True)
+    try:
+        assert system.supervisor.request(MoveRequest((49.0, 90.0, 90.0, 72.0))).ok
+        assert system.supervisor.wait_for_state(ArmState.MOVING, 2)
+        assert system.supervisor.wait_for_state(ArmState.READY, 10)
+
+        def sees_cup() -> bool:
+            result = system.vision.results.get() if system.vision else None
+            return result is not None and result.best("cup") is not None
+
+        assert wait_until(sees_cup, 5), "the camera never reported the cup"
+    finally:
+        stop_system(system)
+
+
+@needs_gl
+def test_urdf_arm_tracks_the_person(urdf_world_with_camera: World) -> None:
+    # Same as test_autonomy_turns_the_arm_toward_the_person, with an arm whose
+    # joint zeros and axes are CAD-style: proves the servo mapping end to end.
+    world = urdf_world_with_camera
+    world.call(lambda: world.sim.target(["at", "2.6", "1.0"]))
+    system = connect_robot(world, vision=True)
+    try:
+        for actual, home in zip(world.actual_angles(), (90, 90, 90, 90), strict=True):
+            assert actual == pytest.approx(home, abs=1.5)  # homed correctly
+        assert system.supervisor.request(SetModeRequest(ControlMode.AUTONOMOUS)).ok
+
+        def centered() -> bool:
+            result = system.vision.results.get() if system.vision else None
+            best = result.best("person") if result else None
+            return best is not None and abs(best.bbox.center[0] - 0.5) < 0.08
+
+        assert wait_until(centered, 15), "never centered on the person"
+        assert world.actual_angles()[0] < 85.0  # turned LEFT (smaller base angle)
     finally:
         stop_system(system)

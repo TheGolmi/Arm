@@ -22,3 +22,6 @@ logs/
 !.vscode/launch.json
 !.vscode/extensions.json
 .DS_Store
+
+# MuJoCo writes its warnings here, in the current folder
+MUJOCO_LOG.TXT

@@ -2,20 +2,34 @@
 # sim_world.yaml - the SIMULATED world (used only by `python -m armsim`).
 #
 # arm.yaml configures the robot PROGRAM. This file describes the physical
-# things that program controls: the servos, how they're wired, the Arduino
-# board, the camera and the scene. To make the simulator a faithful stand-in
-# for your arm, put YOUR hardware's numbers here (and the link lengths in
-# armsim/models/arm_scene.xml).
+# things that program controls: the arm model, how its servos are wired, the
+# Arduino board, the camera, and what's in the room.
+#
+#   python -m armsim --check     checks this file against your arm model
 #
 # Relative paths are resolved relative to this file's folder.
+# Coordinates: metres; x forward (away from the arm), y left, z up.
+# The table top is at z = 0.75 and spans x -0.3..0.6, y -0.6..0.6.
 # =============================================================================
 
-model: ../armsim/models/arm_scene.xml   # the MuJoCo scene (geometry, masses)
+room: ../armsim/models/room.xml            # floor, walls, table, the person
 firmware_sketch: ../firmware/arm_firmware  # compiled and run as-is (firmware in the loop)
 
 # The robot program finds the simulator here:
 #   serial port  <run_dir>/ttyACM0    camera  <run_dir>/camera.sock
 run_dir: /tmp/armsim
+
+# --- The arm -------------------------------------------------------------------------
+# An MJCF (.xml) or URDF (.urdf) file. To simulate YOUR arm, point this at its
+# URDF and update `servos:` and `camera:` below; see docs/SIMULATION.md,
+# "Using your own arm", and config/sim_world_urdf_example.yaml.
+arm:
+  model: ../armsim/models/builtin_arm.xml
+  mount_pos: [0.0, 0.0, 0.75]   # where the arm's base link sits (on the table top)
+  mount_yaw_deg: 0.0            # turn it if your model's "forward" isn't +x
+  self_collision: true          # false if your CAD links overlap at rest
+  # mesh_dir: ../models/my_arm/meshes   # only if the URDF's mesh paths don't resolve
+  # payload_body: camera_mount          # where `payload` hangs mass (default: camera.mount_body)
 
 # Where the arm rests when the simulation starts (servo degrees, joint order
 # below). The program parks the arm in arm.yaml's "park" pose at shutdown, so
@@ -32,8 +46,9 @@ board:
   reset_on_connect: true
 
 # --- Servos, in joint order (same order as arm.yaml and config.h) -------------
-# joint: joint name in the MJCF model.   pin: Arduino pin its signal wire is
-# on; must match config.h, or the joint simply won't move (as in real life).
+# joint: the joint's name in the arm model.  pin: the Arduino pin its signal
+# wire is on; must match config.h, or the joint simply won't move.
+# Arm joints not listed here are locked in place.
 # The physical properties default to an MG996R at 6 V; the wrist is an
 # MG90S-class micro servo.
 servos:
@@ -53,31 +68,79 @@ servos:
     pin: 9
     stall_torque_nm: 0.2
     no_load_speed_dps: 600.0
+    armature: 0.001          # micro servo: smaller gearbox
+    frictionloss: 0.02
   # Other per-servo options (defaults shown):
+  #   zero_deg: 90.0            servo angle when the model's joint is at 0
+  #   direction: 1              -1 if a bigger servo angle turns the joint the negative way
+  #                             (servo_deg = zero_deg + direction * joint_deg)
+  #                             Horn one spline tooth off? Try zero_deg: 97.5
   #   pulse_at_0_us: 500        the pulse at which THIS servo really sits at 0 deg
   #   pulse_at_180_us: 2500     ...and at 180 deg (try 2400 to see a calibration error)
-  #   horn_offset_deg: 0.0      horn mounted one spline tooth off? try 7.5
   #   deadband_us: 4.0
   #   proportional_band_deg: 3.0
   #   derivative_s: 0.02
+  #   armature: 0.003           gearbox inertia (kg m^2); larger = slower to accelerate
+  #   damping: 0.02             N m per rad/s
+  #   frictionloss: 0.15        torque to back-drive the unpowered servo (N m):
+  #                             what keeps the limp arm from collapsing
 
 # --- Wrist camera (Pi Camera Module 3 stand-in) -----------------------------------
 camera:
   enabled: true
-  name: wrist_cam          # camera name in the MJCF model
-  width: 640               # rendered image size; 16:9 keeps the Camera Module 3's
-  height: 360              #   66 x 41 degree field of view
+  name: wrist_cam
+  mount_body: camera_mount   # the arm link the camera is fixed to
+  pos: [0.008, 0.0, 0.002]   # in that link's frame
+  forward: [1.0, 0.0, 0.0]   # which way the lens looks, in that link's frame
+  up: [0.0, 0.0, 1.0]        # which way is "up" in the image, in that link's frame
+  fovy_deg: 41.0             # vertical field of view
+  width: 640                 # rendered image size; 16:9 keeps the Camera Module 3's
+  height: 360                #   66 x 41 degree field of view
   fps: 30.0
-  segmentation_scale: 0.5  # detections are computed on a half-size render (faster)
+  segmentation_scale: 0.5    # detections are computed on a half-size render (faster)
+
+# --- Things in the room ----------------------------------------------------------------
+# Each object needs a name, a shape and a position (of its centre):
+#   shape: sphere | capsule | cylinder | box | ellipsoid | mesh
+#   size:  sphere [radius]; capsule/cylinder [radius, half-length];
+#          box [half-x, half-y, half-z]; ellipsoid [radius-x, radius-y, radius-z]
+#   mesh:  an .stl or .obj file (shape: mesh), with
+#   scale: 0.001 for files in millimetres (most CAD and 3-D printing files)
+# Optional: euler_deg [x, y, z] rotation, rgba colour (0..1),
+#   mass in kg (0 or left out = fixed in place; > 0 = it can be pushed, falls),
+#   detect_as: the label the simulated detector reports (a COCO class name,
+#     as the Hailo model uses: cup, bottle, sports ball, book, ...),
+#   collide: false to make it a ghost (seen, never touched).
+# Move them while running with `place NAME X Y` at the sim> prompt.
+objects:
+  - name: cup
+    shape: cylinder
+    size: [0.04, 0.045]
+    pos: [0.32, 0.28, 0.795]       # standing on the table
+    rgba: [0.95, 0.95, 0.95, 1]
+    mass: 0.15
+    detect_as: cup
+  - name: bottle
+    shape: mesh
+    mesh: ../models/objects/bottle.stl   # drawn in millimetres
+    scale: 0.001
+    pos: [0.42, -0.32, 0.75]             # mesh origin is at its base
+    rgba: [0.2, 0.6, 0.35, 1]
+    mass: 0.3
+    detect_as: bottle
+  - name: ball
+    shape: sphere
+    size: [0.11]
+    pos: [1.3, 0.9, 0.11]          # on the floor, out in the room
+    rgba: [0.95, 0.45, 0.1, 1]
+    detect_as: sports ball
 
 # --- Simulated object detector (stands in for the Hailo + YOLO) ---------------------
 # The simulator knows exactly which pixels belong to which object, so it
 # reports "ground truth" boxes, roughened up to behave like a real detector.
 detection:
-  objects:                 # MJCF body name -> label (use COCO names, as the Hailo model does)
+  objects:                 # room bodies to detect (objects above use detect_as)
     person: person
-    cup: cup
-    ball: sports ball
   score: 0.88              # typical confidence
   score_noise: 0.04        # random variation of the confidence
   bbox_noise: 0.004        # random jitter of box edges (fraction of the image)

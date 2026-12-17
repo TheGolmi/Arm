@@ -1,0 +1,98 @@
+<!--
+  room.xml - the simulated room: floor, walls, a table, a cabinet and a person.
+
+  This is MJCF, MuJoCo's XML model format. A model is a tree of BODIES
+  (rigid parts). JOINTS connect each body to its parent, GEOMS give bodies
+  shape (for collisions and drawing), and INERTIAL sets mass properties.
+  Reference: https://mujoco.readthedocs.io/en/stable/XMLreference.html
+
+  The simulator builds the full scene from three parts (armsim/scene.py):
+    1. this room,
+    2. the ARM: armsim/models/builtin_arm.xml, or your own URDF
+       (`arm:` in config/sim_world.yaml), placed on the table top,
+    3. the OBJECTS listed under `objects:` in config/sim_world.yaml.
+  So to add things to the world you normally don't need to edit this file.
+
+  Coordinate frame: x points FORWARD (away from the arm, toward the room),
+  y points LEFT, z points UP. Units: metres, kilograms, degrees.
+  The table top is at z = 0.75, and the arm stands at x = 0, y = 0 on it.
+-->
+<mujoco model="robot_arm_sim">
+  <compiler angle="degree" autolimits="true"/>
+
+  <!-- 1 ms physics step. implicitfast handles joint damping and stiff contacts
+       robustly; RK4 or Euler would need a smaller step. -->
+  <option timestep="0.001" integrator="implicitfast"/>
+
+  <visual>
+    <!-- The offscreen buffer must be at least as large as the camera images. -->
+    <global offwidth="1280" offheight="720" azimuth="150" elevation="-20"/>
+    <quality shadowsize="2048"/>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.45 0.45 0.45" specular="0.1 0.1 0.1"/>
+  </visual>
+
+  <!-- Where the viewer's free camera looks at first. -->
+  <statistic center="0.6 0 0.95" extent="1.4"/>
+
+  <asset>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.75 0.82 0.9" rgb2="0.95 0.95 0.97"
+             width="256" height="256"/>
+    <texture name="floor" type="2d" builtin="checker" rgb1="0.78 0.76 0.72" rgb2="0.7 0.68 0.64"
+             width="512" height="512"/>
+    <material name="floor" texture="floor" texrepeat="10 10" reflectance="0.05"/>
+    <material name="wall" rgba="0.92 0.91 0.88 1"/>
+    <material name="wood" rgba="0.56 0.4 0.26 1"/>
+    <material name="dark_wood" rgba="0.33 0.23 0.15 1"/>
+    <material name="skin" rgba="0.87 0.68 0.55 1"/>
+    <material name="shirt" rgba="0.2 0.45 0.8 1"/>
+    <material name="pants" rgba="0.22 0.22 0.3 1"/>
+  </asset>
+
+  <default>
+    <geom friction="0.8 0.01 0.001" solref="0.005 1"/>
+    <!-- Decorative or distant things: drawn and seen by the camera, never touched. -->
+    <default class="visual">
+      <geom contype="0" conaffinity="0"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="ceiling" pos="0.5 0 3" dir="0 0 -1" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="window" pos="2 3 2.2" dir="-0.3 -1 -0.6" diffuse="0.3 0.3 0.28" castshadow="false"/>
+
+    <!-- ===================================================== room -->
+    <geom name="floor" type="plane" size="6 6 0.1" material="floor"/>
+    <geom name="back_wall" class="visual" type="box" pos="4.6 0 1.4" size="0.05 4 1.4" material="wall"/>
+    <geom name="left_wall" class="visual" type="box" pos="1.3 3.6 1.4" size="3.3 0.05 1.4" material="wall"/>
+    <geom name="right_wall" class="visual" type="box" pos="1.3 -3.6 1.4" size="3.3 0.05 1.4" material="wall"/>
+    <geom name="door" class="visual" type="box" pos="4.54 1.6 1.0" size="0.02 0.45 1.0" material="dark_wood"/>
+    <!-- A tall cabinet between the arm and one end of the person's walk:
+         walking behind it is a natural "target lost" test. -->
+    <body name="cabinet" pos="1.6 -1.3 0">
+      <geom name="cabinet" type="box" pos="0 0 0.9" size="0.2 0.32 0.9" material="dark_wood"/>
+    </body>
+
+    <!-- ===================================================== table -->
+    <!-- Top surface at z = 0.75; it spans x -0.3..0.6 and y -0.6..0.6. -->
+    <body name="table" pos="0.15 0 0">
+      <geom name="table_top" type="box" pos="0 0 0.73" size="0.45 0.6 0.02" material="wood"/>
+      <geom class="visual" type="box" pos="0.4 0.55 0.36" size="0.025 0.025 0.36" material="wood"/>
+      <geom class="visual" type="box" pos="0.4 -0.55 0.36" size="0.025 0.025 0.36" material="wood"/>
+      <geom class="visual" type="box" pos="-0.4 0.55 0.36" size="0.025 0.025 0.36" material="wood"/>
+      <geom class="visual" type="box" pos="-0.4 -0.55 0.36" size="0.025 0.025 0.36" material="wood"/>
+    </body>
+
+    <!-- ===================================================== a person -->
+    <!-- mocap="true": moved by the simulator script (armsim/targets.py), not by
+         physics. Faces -x (toward the arm). About 1.72 m tall. -->
+    <body name="person" mocap="true" pos="2.6 0 0">
+      <geom class="visual" type="capsule" fromto="0 0.09 0.08 0 0.09 0.86" size="0.065" material="pants"/>
+      <geom class="visual" type="capsule" fromto="0 -0.09 0.08 0 -0.09 0.86" size="0.065" material="pants"/>
+      <geom class="visual" type="ellipsoid" pos="0 0 1.17" size="0.13 0.21 0.32" material="shirt"/>
+      <geom class="visual" type="capsule" fromto="0 0.25 1.38 0 0.29 0.86" size="0.045" material="shirt"/>
+      <geom class="visual" type="capsule" fromto="0 -0.25 1.38 0 -0.29 0.86" size="0.045" material="shirt"/>
+      <geom class="visual" type="capsule" fromto="0 0 1.45 0 0 1.52" size="0.05" material="skin"/>
+      <geom class="visual" type="sphere" pos="0 0 1.61" size="0.11" material="skin"/>
+    </body>
+  </worldbody>
+</mujoco>

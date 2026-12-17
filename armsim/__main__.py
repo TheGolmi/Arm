@@ -4,6 +4,10 @@ Start the simulator first, then the robot program against it::
 
     terminal 1:  python -m armsim
     terminal 2:  python -m robot_arm --sim-world
+
+After changing the arm model or the servo mapping, check it first::
+
+    python -m armsim --check
 """
 
 from __future__ import annotations
@@ -26,6 +30,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH,
                         help="simulator config (default: %(default)s)")
+    parser.add_argument("--check", action="store_true",
+                        help="check the arm model and servo mapping against the robot "
+                             "program's arm.yaml, print a report, and exit")
     parser.add_argument("--headless", action="store_true",
                         help="no 3-D window (for SSH sessions and automated tests)")
     parser.add_argument("--no-camera", action="store_true",
@@ -53,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     from armsim.firmware import FirmwareBuildError
     from armsim.simulation import Simulation, SimulationError
 
+    if args.check:
+        return run_check(args.config)
+
     try:
         cfg = load_sim_config(args.config)
         if args.run_dir is not None:
@@ -63,6 +73,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
+    scene = sim.world.scene
+    print(f"\nArm model: {cfg.arm.model.name}, servos on joints "
+          + ", ".join(s.joint for s in cfg.servos))
+    for note in scene.notes:
+        print(f"  note: {note}")
+    if scene.objects:
+        print(f"Objects: {', '.join(scene.objects)}")
     print(
         f"\nSimulated arm ready.\n"
         f"  serial port : {cfg.serial_link}\n"
@@ -93,6 +110,19 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nstopping the simulator")
     return 0
+
+
+def run_check(config: Path) -> int:
+    from armsim.check import run_check as check
+    from armsim.config import SimConfigError, load_sim_config
+
+    try:
+        report = check(load_sim_config(config))
+    except (SimConfigError, ValueError) as exc:  # SceneError is a ValueError
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(report.text())
+    return 1 if report.problems else 0
 
 
 if __name__ == "__main__":

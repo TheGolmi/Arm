@@ -1,0 +1,186 @@
+<?xml version="1.0"?>
+<!--
+  example_arm.urdf - an example of a CAD-exported URDF, for the simulator.
+
+  This is the same 4-DOF arm as armsim/models/builtin_arm.xml, written the way
+  a CAD exporter (SolidWorks sw_urdf_exporter, Onshape onshape-to-robot,
+  Fusion 360 fusion2urdf...) writes it, so you can see how a real export maps
+  onto the simulator. config/sim_world_urdf_example.yaml uses it.
+
+  Typical CAD-export traits it shows, all of which the simulator handles:
+    * mesh paths like package://example_arm/meshes/forearm.stl,
+    * meshes drawn in MILLIMETRES (scale="0.001 0.001 0.001"),
+    * joint zero = the pose the arm was modelled in (here: pointing straight
+      up), not the servo's 90 degree position,
+    * ROS joint axes (+z, +y) that don't necessarily turn the same way as a
+      bigger servo angle,
+    * a joint no servo drives (gripper_finger): the simulator locks it,
+    * a fixed camera_link to put the camera on.
+
+  The servo mapping (which joint is which servo, zero_deg, direction) lives
+  in config/sim_world_urdf_example.yaml, not here.
+-->
+<robot name="example_arm">
+
+  <material name="servo_black"><color rgba="0.12 0.12 0.13 1"/></material>
+  <material name="aluminium"><color rgba="0.85 0.86 0.88 1"/></material>
+  <material name="pcb_green"><color rgba="0.1 0.45 0.25 1"/></material>
+
+  <!-- ================================================================ links -->
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0.01"/>
+      <mass value="0.3"/>
+      <inertia ixx="3e-4" ixy="0" ixz="0" iyy="3e-4" iyz="0" izz="6e-4"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/base_link.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="servo_black"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://example_arm/meshes/base_link.stl" scale="0.001 0.001 0.001"/></geometry>
+    </collision>
+  </link>
+
+  <link name="turntable">
+    <inertial>
+      <origin xyz="0 0 0.03"/>
+      <mass value="0.15"/>
+      <inertia ixx="2e-4" ixy="0" ixz="0" iyy="2e-4" iyz="0" izz="2e-4"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/turntable.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="aluminium"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://example_arm/meshes/turntable.stl" scale="0.001 0.001 0.001"/></geometry>
+    </collision>
+  </link>
+
+  <link name="upper_arm">
+    <inertial>
+      <origin xyz="0 0 0.05"/>
+      <mass value="0.08"/>
+      <inertia ixx="9e-5" ixy="0" ixz="0" iyy="9e-5" iyz="0" izz="1e-5"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/upper_arm.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="aluminium"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://example_arm/meshes/upper_arm.stl" scale="0.001 0.001 0.001"/></geometry>
+    </collision>
+  </link>
+
+  <link name="forearm">
+    <inertial>
+      <origin xyz="0 0 0.03"/>
+      <mass value="0.095"/>
+      <inertia ixx="7e-5" ixy="0" ixz="0" iyy="7e-5" iyz="0" izz="1e-5"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/forearm.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="aluminium"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://example_arm/meshes/forearm.stl" scale="0.001 0.001 0.001"/></geometry>
+    </collision>
+  </link>
+
+  <link name="wrist">
+    <inertial>
+      <origin xyz="0 0 0.015"/>
+      <mass value="0.025"/>
+      <inertia ixx="6e-6" ixy="0" ixz="0" iyy="6e-6" iyz="0" izz="2e-6"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/wrist.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="servo_black"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://example_arm/meshes/wrist.stl" scale="0.001 0.001 0.001"/></geometry>
+    </collision>
+  </link>
+
+  <link name="camera_link">
+    <inertial>
+      <mass value="0.012"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/camera.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="pcb_green"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://example_arm/meshes/camera.stl" scale="0.001 0.001 0.001"/></geometry>
+    </collision>
+  </link>
+
+  <link name="finger">
+    <inertial>
+      <mass value="0.005"/>
+      <inertia ixx="1e-7" ixy="0" ixz="0" iyy="1e-7" iyz="0" izz="1e-7"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://example_arm/meshes/finger.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="servo_black"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.006 0.004 0.016"/></geometry>
+    </collision>
+  </link>
+
+  <!-- =============================================================== joints -->
+  <!-- Joint origins are where each link's pivot sits in its parent link.
+       Lengths: shoulder pivot 0.10 above the base, upper arm 0.12,
+       forearm 0.10, wrist to camera 0.04. -->
+
+  <joint name="waist" type="revolute">
+    <parent link="base_link"/>
+    <child link="turntable"/>
+    <origin xyz="0 0 0.02" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.0" velocity="7.0"/>
+  </joint>
+
+  <joint name="shoulder_pitch" type="revolute">
+    <parent link="turntable"/>
+    <child link="upper_arm"/>
+    <origin xyz="0 0 0.08" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.0" velocity="7.0"/>
+  </joint>
+
+  <joint name="elbow_pitch" type="revolute">
+    <parent link="upper_arm"/>
+    <child link="forearm"/>
+    <origin xyz="0 0 0.12" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="3.1416" effort="1.0" velocity="7.0"/>
+  </joint>
+
+  <joint name="wrist_pitch" type="revolute">
+    <parent link="forearm"/>
+    <child link="wrist"/>
+    <origin xyz="0 0 0.10" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="10.0"/>
+  </joint>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="wrist"/>
+    <child link="camera_link"/>
+    <origin xyz="0 0 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <!-- No servo drives this one in sim_world_urdf_example.yaml: it gets locked. -->
+  <joint name="gripper_finger" type="prismatic">
+    <parent link="wrist"/>
+    <child link="finger"/>
+    <origin xyz="0 0.016 0.024" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.015" effort="5" velocity="0.05"/>
+  </joint>
+
+</robot>

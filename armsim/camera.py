@@ -46,7 +46,16 @@ class CameraSensor:
     object (an OpenGL context belongs to one thread).
     """
 
-    def __init__(self, model: mujoco.MjModel, cfg: CameraConfig, det: DetectionConfig) -> None:
+    def __init__(
+        self,
+        model: mujoco.MjModel,
+        cfg: CameraConfig,
+        det: DetectionConfig,
+        labels: dict[str, str] | None = None,
+    ) -> None:
+        """``labels`` maps body name -> detector label (the scene builder
+        collects them from detection.objects and each object's detect_as).
+        Defaults to detection.objects alone."""
         self.cfg = cfg
         self._det = det
         self._model = model
@@ -61,13 +70,14 @@ class CameraSensor:
 
         # Lookup table: geom ID -> index into self._labels (-1 = not an object
         # of interest). A geom counts if its body, or any ancestor body, is
-        # listed in detection.objects.
-        self._labels = list(det.objects.values())
+        # one with a label.
+        labels = dict(det.objects) if labels is None else labels
+        self._labels = list(labels.values())
         body_index = {}
-        for i, body_name in enumerate(det.objects):
+        for i, body_name in enumerate(labels):
             body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, body_name)
             if body < 0:
-                raise ValueError(f"detection.objects: the model has no body named '{body_name}'")
+                raise ValueError(f"cannot detect '{body_name}': the model has no body by that name")
             body_index[body] = i
         self._geom_object = np.full(model.ngeom, -1, dtype=np.int32)
         for geom in range(model.ngeom):
