@@ -1,0 +1,11 @@
+{
+    // VS Code will offer to install these when you open the folder.
+    "recommendations": [
+        "ms-python.python",               // Python language support + debugger
+        "ms-python.mypy-type-checker",    // inline type-checking errors
+        "charliermarsh.ruff",             // linting + formatting
+        "ms-vscode.cpptools",             // C++ highlighting for the Arduino firmware
+        "bierner.markdown-mermaid",       // renders the state diagrams in docs/*.md
+        "ms-vscode-remote.remote-ssh"     // edit/run code directly on the Pi over SSH
+    ]
+}

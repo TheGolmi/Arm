@@ -1,0 +1,76 @@
+# -----------------------------------------------------------------------------
+# pyproject.toml - the single place that describes this Python project.
+#
+# Modern Python packaging puts metadata, dependencies AND tool configuration
+# (pytest, ruff, mypy) in this one file instead of scattering setup.py,
+# setup.cfg, pytest.ini, mypy.ini, etc. around the repo.
+#
+# Install for development (from the repo root):
+#     pip install -e ".[dev]"
+# The "-e" (editable) flag means Python imports the code straight from this
+# folder, so edits take effect without reinstalling.
+# -----------------------------------------------------------------------------
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robot-arm"
+version = "0.1.0"
+description = "Control software for a 4-DOF servo arm: Raspberry Pi 5 + Arduino + Pi Camera 3 + Hailo AI HAT"
+readme = "README.md"
+requires-python = ">=3.11"
+# Only pure-pip dependencies go here. picamera2 and the Hailo runtime are
+# installed with apt on the Pi (see docs/HARDWARE_SETUP.md) because they wrap
+# system C libraries (libcamera, HailoRT) that pip cannot provide.
+dependencies = [
+    "pyserial>=3.5",
+    "PyYAML>=6.0",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.4",
+    "mypy>=1.8",
+    "types-PyYAML",
+]
+
+[project.scripts]
+# Lets you type `robot-arm --sim` instead of `python -m robot_arm --sim`.
+robot-arm = "robot_arm.app:main"
+
+[tool.setuptools.packages.find]
+include = ["robot_arm*"]
+
+# --- pytest -------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+# Individual tests should never hang the suite; supervisor tests use their own
+# explicit timeouts when waiting for states.
+
+# --- ruff (linter + import sorter) -------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/W: pycodestyle, F: pyflakes (real bugs), I: import order, B: bugbear
+# (common gotchas), UP: modern syntax, SIM: simplifications.
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+
+# --- mypy (static type checking) ---------------------------------------------
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+
+# These only exist on the Raspberry Pi (installed via apt), so mypy can't
+# see them on a laptop. We import them lazily inside functions anyway.
+[[tool.mypy.overrides]]
+module = ["picamera2.*", "libcamera.*", "cv2.*", "serial.*"]
+ignore_missing_imports = true

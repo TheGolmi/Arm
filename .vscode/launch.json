@@ -1,0 +1,44 @@
+{
+    // Debug configurations: pick one from the Run & Debug panel (Ctrl+Shift+D)
+    // and press F5. You can set breakpoints anywhere, including inside the
+    // supervisor thread - VS Code's debugger follows all Python threads.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run (full simulation - laptop, no hardware)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "robot_arm",
+            "args": ["--sim", "--log-level", "INFO"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Run (real Arduino, simulated vision)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "robot_arm",
+            "args": ["--sim-vision"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Run (all real hardware)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "robot_arm",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug current test file",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["${file}", "-v"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}

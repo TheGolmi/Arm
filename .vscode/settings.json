@@ -1,0 +1,25 @@
+{
+    // Workspace settings shared with anyone who opens this repo in VS Code.
+    // Point the Python extension at the project's virtual environment.
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+
+    // Test Explorer (beaker icon) discovers and runs everything in tests/.
+    "python.testing.pytestEnabled": true,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestArgs": ["tests"],
+
+    // Ruff handles linting + import sorting; format and fix on save.
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.organizeImports": "explicit"
+        }
+    },
+    "editor.rulers": [100],
+
+    // Arduino firmware: treat .ino as C++ for syntax highlighting.
+    "files.associations": {
+        "*.ino": "cpp"
+    }
+}

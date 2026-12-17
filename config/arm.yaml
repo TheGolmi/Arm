@@ -1,0 +1,152 @@
+# =============================================================================
+# arm.yaml - runtime configuration for the robot arm.
+#
+# WHY a config file instead of constants in the code?
+#   * Values you tune on the bench (limits, speeds, timeouts, ports) live in
+#     ONE place and can change without touching (or re-testing) code.
+#   * The code reads this once at startup, validates everything, and refuses
+#     to start if something is wrong ("fail fast"). A typo here produces a
+#     clear error message rather than a mysterious crash mid-motion.
+#     Unknown keys are errors too, so "max_sped_dps" won't be silently ignored.
+#
+# Relative paths in this file are resolved relative to THIS file's folder.
+# Units are in the key names: _deg = degrees, _s = seconds, _dps = deg/second.
+# =============================================================================
+
+# --- Raspberry Pi <-> Arduino serial link -------------------------------------
+serial:
+  # Genuine Uno/Mega/Nano Every: /dev/ttyACM0.  Nano clones (CH340 chip): /dev/ttyUSB0.
+  # Tip: `ls /dev/serial/by-id/` gives a stable name that won't change if you
+  # plug in other USB devices - you can paste that full path here.
+  port: /dev/ttyACM0
+  baud: 115200               # must match SERIAL_BAUD in firmware/arm_firmware/config.h
+  boot_wait_s: 3.0           # Uno resets when the port opens; wait for its BOOT message
+  command_timeout_s: 0.3     # max wait for an ACK/NAK to any single command
+  handshake_timeout_s: 2.0   # max wait for the HELLO exchange
+
+# --- Safety timing -------------------------------------------------------------
+safety:
+  telemetry_timeout_s: 0.5     # no telemetry for this long -> COMM_TIMEOUT fault
+  heartbeat_interval_s: 0.1    # Pi -> Arduino PING period (firmware watchdog is 0.5 s)
+  motion_timeout_margin_s: 1.5 # a move may take this much longer than planned before MOTION_TIMEOUT
+  vision_timeout_s: 1.0        # autonomy stops (graceful degrade) if vision is older than this
+
+# --- Firmware compatibility ----------------------------------------------------
+firmware:
+  # The Pi refuses to run with firmware whose MAJOR version differs.
+  # (Semantic versioning: major = protocol-breaking change.)
+  expected_major_version: 1
+
+# --- Joints --------------------------------------------------------------------
+# ORDER MATTERS: index 0 here is index 0 in every MOVE message and in the
+# firmware's JOINT_CONFIG table. Angles are servo angles in degrees.
+#
+# min/max_deg: soft limits enforced by the Pi. They must sit INSIDE the
+#   firmware's hard limits (the handshake checks this). Start conservative and
+#   widen them carefully once you've seen the arm move.
+# home_deg: pose the arm moves to after initialization. Should match the
+#   firmware's home so the servos don't jump when first attached.
+# max_speed_dps: peak speed cap for this joint, whatever speed is requested.
+joints:
+  - name: base         # yaw - rotates the whole arm (and the camera) left/right
+    min_deg: 10.0
+    max_deg: 170.0
+    home_deg: 90.0
+    max_speed_dps: 90.0
+  - name: shoulder     # pitch - carries the most load, so keep it slower
+    min_deg: 30.0
+    max_deg: 150.0
+    home_deg: 90.0
+    max_speed_dps: 60.0
+  - name: elbow        # pitch
+    min_deg: 20.0
+    max_deg: 160.0
+    home_deg: 90.0
+    max_speed_dps: 75.0
+  - name: wrist        # pitch - tilts the camera up/down
+    min_deg: 20.0
+    max_deg: 160.0
+    home_deg: 90.0
+    max_speed_dps: 120.0
+
+# --- Named poses (one angle per joint, same order as above) ------------------
+# Use from the shell with `goto <name>`. "home" is added automatically from
+# the joints' home_deg values.
+poses:
+  park: [90.0, 140.0, 40.0, 90.0]      # folded, resting pose used at shutdown
+  look_down: [90.0, 100.0, 70.0, 45.0]
+  look_left: [150.0, 90.0, 90.0, 90.0]
+  look_right: [30.0, 90.0, 90.0, 90.0]
+
+# --- Motion defaults -------------------------------------------------------------
+motion:
+  default_speed_dps: 45.0  # speed when a command doesn't specify one
+  homing_speed_dps: 20.0   # deliberately slow: position is least certain at startup
+  min_duration_s: 0.05     # never ask the firmware for a move shorter than this
+
+# --- Main control loop -------------------------------------------------------------
+supervisor:
+  rate_hz: 50.0            # 20 ms ticks - matches the servos' 50 Hz pulse rate
+
+# --- Shutdown behaviour ----------------------------------------------------------
+shutdown:
+  park_pose: park          # pose to move to on `quit` (null = don't move)
+  # Detaching = no more PWM pulses = servos go limp. Only safe if the park
+  # pose rests on something (or can't fall). If false, the servos keep
+  # holding after the program exits.
+  detach_after_park: true
+  park_timeout_s: 15.0
+
+# --- Camera (Raspberry Pi Camera Module 3) --------------------------------------
+camera:
+  main_size: [1280, 720]   # full-resolution stream (used for the optional video preview)
+  framerate: 30
+  hflip: false             # flip these if the camera is mounted upside down
+  vflip: false
+  autofocus: true          # continuous autofocus (Camera Module 3 only)
+
+# --- Hailo object detection ---------------------------------------------------------
+vision:
+  # Run `ls /usr/share/hailo-models/` on the Pi to see what's installed.
+  #   AI HAT+ 13 TOPS / AI Kit (Hailo-8L): yolov8s_h8l.hef
+  #   AI HAT+ 26 TOPS (Hailo-8):           yolov8s_h8.hef  (an _h8l model also runs, just slower)
+  model_path: /usr/share/hailo-models/yolov8s_h8l.hef
+  labels_path: coco_labels.txt   # class names, one per line, in model output order
+  score_threshold: 0.5           # ignore detections less confident than this
+
+# --- Autonomous mode --------------------------------------------------------------
+autonomy:
+  rate_hz: 15.0                     # how often the active behavior is asked for a decision
+  default_behavior: center_on_target
+  # Parameters passed to each behavior's constructor as keyword arguments.
+  # Add a section here for every behavior you write.
+  behaviors:
+    center_on_target:
+      target_label: person
+      pan_joint: base
+      tilt_joint: wrist
+      gain_deg: 30.0     # degrees of correction per unit of normalized image error
+      deadband: 0.04     # ignore errors smaller than 4% of the image
+      pan_sign: 1.0      # flip to -1.0 if the arm turns AWAY from the target
+      tilt_sign: 1.0
+      speed_dps: 60.0
+    scan:
+      joint: base
+      low_deg: 45.0
+      high_deg: 135.0
+      speed_dps: 25.0
+
+# --- Optional MJPEG video preview (browser: http://<pi-address>:8000) --------------
+# Useful for seeing what the camera/Hailo see while you SSH in. Disabled by
+# default: it costs CPU (software JPEG encoding) and has no authentication.
+stream:
+  enabled: false
+  host: 0.0.0.0
+  port: 8000
+  jpeg_quality: 70
+
+# --- Logging ----------------------------------------------------------------------
+logging:
+  directory: ../logs       # relative to this file -> <repo>/logs/arm.log
+  file_level: DEBUG        # everything goes to the file...
+  console_level: WARNING   # ...only warnings/errors interrupt your shell
