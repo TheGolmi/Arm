@@ -28,6 +28,10 @@ CU_ALPHA = 0.00393           # copper resistance temperature coefficient
 ETA_FWD = 0.95               # planetary efficiency, motor driving
 ETA_BACK = 0.93              # planetary efficiency, output driving (backdrive)
 PEAK_CURRENT = {"G": 3.0, "T": 12.0}   # A, moteus servo.max_current_A for short peaks
+C1_CONT_A = 5.0              # moteus-c1 continuous phase current without a heat sink (14 A with
+                             # thermal management; mjbots hardware reference). The c1 sits on
+                             # standoffs in a closed bay here, so the 5 A figure applies.
+C1_PEAK_A = 20.0             # moteus-c1 peak phase current
 LOAD_SHARE = 1.2             # worst planet carries this x the average load
 KEY_FORCE = 1.0              # N, upper bound for a key at bottom-out (typ. 0.45-0.65 N)
 
@@ -58,7 +62,7 @@ TA40 = dict(name="SITO TA-40 smart actuator (harmonic, 50:1)", size="dia 40 x 55
 DMJ3507 = dict(name="DAMIAO DM-J3507-2EC (buy-instead option)", size="dia 46 x 37.9",
                mass=None, stall_Nm=3.0, cont_Nm=0.8, ratio="7:1 planetary",
                backlash_deg="not published", feedback="dual 14-bit encoders, CAN",
-               backdrivable="yes (QDD)", price="$89-137")
+               backdrivable="yes (QDD)", price="$89-161")
 
 MASS_ESTIMATE = {"G": 245.0, "T": 275.0}   # g, used until cad.py writes masses.json
 
@@ -173,12 +177,15 @@ def motor_caps(key: str, r_th: float = R_TH) -> dict:
     r_ph = mo.R_ll / 2
     r_hot = r_ph * (1 + CU_ALPHA * (WINDING_MAX_C - 25))
     p_cont = (WINDING_MAX_C - AMBIENT_C) / r_th
-    i_cont = math.sqrt(p_cont / (1.5 * r_hot))
+    i_cont_motor = math.sqrt(p_cont / (1.5 * r_hot))   # what the windings allow
+    i_cont = min(i_cont_motor, C1_CONT_A)              # ... and what the controller allows
     i_volt = (V_BUS / math.sqrt(3)) / r_hot          # stall current the bus can push (hot)
-    i_peak = min(PEAK_CURRENT[key], i_volt)
+    i_peak = min(PEAK_CURRENT[key], i_volt, C1_PEAK_A)
     c = dict(kt=kt, r_ph=r_ph, r_hot=r_hot, km=kt / math.sqrt(1.5 * r_hot),
-             p_cont=p_cont, i_cont=i_cont, i_peak=i_peak, i_volt=i_volt)
+             p_cont=p_cont, i_cont=i_cont, i_cont_motor=i_cont_motor, i_peak=i_peak, i_volt=i_volt,
+             c1_limited=i_cont_motor > C1_CONT_A)
     c["T_cont"] = kt * i_cont * N * ETA_FWD
+    c["T_cont_motor"] = kt * i_cont_motor * N * ETA_FWD
     c["T_peak"] = kt * i_peak * N * ETA_FWD
     c["p_peak"] = 1.5 * r_hot * i_peak ** 2
     c["rpm_noload_motor"] = mo.kv * V_BUS
@@ -442,9 +449,15 @@ def build_report() -> str:
     w(f"| Kt | {cg['kt']*1000:.1f} mN m/A | {ct['kt']*1000:.1f} mN m/A |")
     w(f"| Km (hot) | {cg['km']:.4f} N m/sqrt(W) | {ct['km']:.4f} N m/sqrt(W) |")
     w(f"| Continuous copper loss allowed | {cg['p_cont']:.1f} W | {ct['p_cont']:.1f} W |")
-    w(f"| Continuous current | {cg['i_cont']:.2f} A | {ct['i_cont']:.2f} A |")
-    w(f"| **Continuous output torque** | **{cg['T_cont']:.2f} N m** ({caps_lo['G']['T_cont']:.2f}-{caps_hi['G']['T_cont']:.2f}) | "
-      f"**{ct['T_cont']:.2f} N m** ({caps_lo['T']['T_cont']:.2f}-{caps_hi['T']['T_cont']:.2f}) |")
+    w(f"| Continuous current the windings allow | {cg['i_cont_motor']:.2f} A | {ct['i_cont_motor']:.2f} A |")
+    w(f"| Continuous current used (moteus-c1: {C1_CONT_A:.0f} A without a heat sink) | {cg['i_cont']:.2f} A | {ct['i_cont']:.2f} A |")
+
+    def cont_cell(k):
+        c, lo, hi = caps[k], caps_lo[k], caps_hi[k]
+        if c["c1_limited"] and lo["c1_limited"] and hi["c1_limited"]:
+            return f"**{c['T_cont']:.2f} N m** (controller limit; the motor alone: {c['T_cont_motor']:.2f})"
+        return f"**{c['T_cont']:.2f} N m** ({lo['T_cont']:.2f}-{hi['T_cont']:.2f})"
+    w(f"| **Continuous output torque** | {cont_cell('G')} | {cont_cell('T')} |")
     w(f"| Peak current setting / bus limit | {cg['i_peak']:.1f} A / {cg['i_volt']:.1f} A | {ct['i_peak']:.1f} A / {ct['i_volt']:.0f} A |")
     w(f"| **Peak output torque** | **{cg['T_peak']:.2f} N m** | **{ct['T_peak']:.2f} N m** |")
     w(f"| Copper loss at peak | {cg['p_peak']:.0f} W (seconds only) | {ct['p_peak']:.0f} W (seconds only) |")
@@ -452,9 +465,15 @@ def build_report() -> str:
     w(f"| Cogging at the output (estimate) | {cg['cogging_out']*1000:.0f} mN m | {ct['cogging_out']*1000:.0f} mN m |")
     w(f"| Reflected rotor inertia | {cg['J_reflected']*1e4:.1f} kg cm^2 | {ct['J_reflected']*1e4:.1f} kg cm^2 |")
     w("")
-    w("The T motor's continuous current (about 6.7 A) is near what the moteus-c1 carries without")
-    w("extra cooling; the shoulder needs far less in normal poses (table 4). Check the c1 rating")
-    w("on mjbots' hardware page and keep `servo.max_current_A` at or below it.")
+    w(f"The moteus-c1 is rated {C1_PEAK_A:.0f} A peak and {C1_CONT_A:.0f} A continuous without a heat sink "
+      "(14 A with thermal management, mjbots")
+    w("hardware reference). Here it sits on standoffs in a closed bay, so the uncooled rating applies. It")
+    w(f"does not matter for G (its windings limit it to {cg['i_cont_motor']:.1f} A), but it caps T at "
+      f"{ct['T_cont']:.2f} N m continuous, below the")
+    w(f"{ct['T_cont_motor']:.2f} N m the MN3508 itself could carry. Peaks are not affected (the c1 takes "
+      f"{C1_PEAK_A:.0f} A for short times).")
+    w("moteus measures its own temperature and lowers the current limit as it heats up, so a long")
+    w("overload makes the arm sag; it does not damage the controller.")
     w("")
     # ---- torque budget
     w("## 4. Arm torque budget")
@@ -476,17 +495,19 @@ def build_report() -> str:
         ok_kb = b["kb_sh"] <= cont
         ok_ext = b["ext_sh"] <= peak
         ok_el = b["kb_el"] <= caps["G"]["T_cont"] and b["ext_el"] <= caps["G"]["T_peak"]
+        has_spring = cfg.get("spring", 0.0) > 0
+        fix = "a stronger spring" if has_spring else "the shoulder spring"
         if ok_kb and ok_ext and ok_el and b["kb_sh"] <= 0.8 * cont:
             v = "works, with margin"
         elif ok_kb and ok_ext and ok_el:
-            v = ("works, but the shoulder runs close to its continuous rating at the far edge "
-                 "of the keyboard; the spring adds margin")
+            v = (f"works, but the shoulder runs close to its continuous rating at the far edge "
+                 f"of the keyboard; {fix} adds margin")
         elif b["kb_sh_typ"] <= 0.8 * cont and ok_ext and ok_el:
-            v = "works in typical poses; add the shoulder spring for margin"
+            v = f"works in typical poses; add {fix} for margin"
         elif b["kb_sh_typ"] <= cont and ok_ext and ok_el:
-            v = "runs hot over the keyboard (typical load near the continuous rating); needs the spring"
+            v = f"runs hot over the keyboard (typical load near the continuous rating); needs {fix}"
         else:
-            v = "shoulder overheats over the keyboard; needs the spring or the T variant"
+            v = f"shoulder overheats over the keyboard; needs {fix}" + ("" if sk == "T" else " or the T variant")
         verdicts[name] = v
         w(f"| {name} | {b['kb_sh_typ']:.2f} / {b['kb_sh']:.2f} / {b['ext_sh']:.2f} N m | "
           f"{b['kb_el']:.2f} / {b['ext_el']:.2f} N m | {sk}: {cont:.2f} / {peak:.2f} N m | {v} |")
@@ -508,9 +529,11 @@ def build_report() -> str:
     w("")
     w(f"**Shoulder gravity spring.** A spring that carries about {SPRING_NM} N m at the shoulder over the")
     w("keyboard (a torsion spring on the shoulder axis, or an extension spring from the turntable to a")
-    w("lever on the upper arm) is what makes configurations B and C work. In A it is optional; there it")
-    w("halves the shoulder's heat and makes the arm sink slowly instead of dropping when power is cut.")
-    w("Set it so the unpowered arm just floats in the middle of the keyboard.")
+    w("lever on the upper arm) is what makes configurations B and C work. A works without it, but close")
+    w("to the shoulder controller's continuous rating at the far edge of the keyboard; the spring takes")
+    w("most of the shoulder's load and heat away and makes the arm sink slowly instead of dropping when")
+    w("power is cut. Recommended in every configuration. Set it so the unpowered arm just floats in the")
+    w("middle of the keyboard.")
     w("")
     w("### Copper loss to hold the arm (shoulder, configuration A)")
     w("")
@@ -580,10 +603,13 @@ def build_report() -> str:
     w("## 8. Safety numbers")
     w("")
     reach = acc["reach"]
+    # normal-use current limit on the shoulder (A): gravity on the stretched arm + 500 deg/s^2, rounded up
+    need = budget(cfgA)["ext_sh"] + budget(cfgA)["J_shoulder"] * math.radians(500.0)
+    I_NORMAL_T = math.ceil(need / (caps["T"]["kt"] * P.GEAR_RATIO * ETA_FWD) * 2) / 2
     w("| | Value |")
     w("|---|---|")
     w(f"| Fingertip force if the shoulder pushes at its peak setting (T, {caps['T']['T_peak']:.2f} N m) | {caps['T']['T_peak']/reach:.1f} N |")
-    w(f"| Same with the current limit for normal use (`servo.max_current_A` = 4 A on T) | {caps['T']['kt']*4*P.GEAR_RATIO*ETA_FWD/reach:.1f} N |")
+    w(f"| Same with the current limit for normal use (`servo.max_current_A` = {I_NORMAL_T:g} A on T: holds the stretched-out arm and accelerates it) | {caps['T']['kt']*I_NORMAL_T*P.GEAR_RATIO*ETA_FWD/reach:.1f} N |")
     w(f"| Same for a Miuzei servo at stall ({MIUZEI['stall_Nm']} N m) | {MIUZEI['stall_Nm']/reach:.1f} N, and it does not notice the contact |")
     w(f"| Fingertip speed at 120 deg/s on the shoulder | {math.radians(120)*reach:.2f} m/s |")
     w("")

@@ -72,8 +72,9 @@ Bus 24 V. Continuous torque = the torque that heats the windings to 85 C at 25 C
 | Kt | 58.7 mN m/A | 21.8 mN m/A |
 | Km (hot) | 0.0258 N m/sqrt(W) | 0.0499 N m/sqrt(W) |
 | Continuous copper loss allowed | 8.6 W | 8.6 W |
-| Continuous current | 1.29 A | 6.72 A |
-| **Continuous output torque** | **0.50 N m** (0.42-0.59) | **0.97 N m** (0.81-1.15) |
+| Continuous current the windings allow | 1.29 A | 6.72 A |
+| Continuous current used (moteus-c1: 5 A without a heat sink) | 1.29 A | 5.00 A |
+| **Continuous output torque** | **0.50 N m** (0.42-0.59) | **0.72 N m** (controller limit; the motor alone: 0.97) |
 | Peak current setting / bus limit | 3.0 A / 4.0 A | 12.0 A / 109 A |
 | **Peak output torque** | **1.17 N m** | **1.74 N m** |
 | Copper loss at peak | 46 W (seconds only) | 27 W (seconds only) |
@@ -81,9 +82,12 @@ Bus 24 V. Continuous torque = the torque that heats the windings to 85 C at 25 C
 | Cogging at the output (estimate) | 14 mN m | 84 mN m |
 | Reflected rotor inertia | 4.9 kg cm^2 | 6.4 kg cm^2 |
 
-The T motor's continuous current (about 6.7 A) is near what the moteus-c1 carries without
-extra cooling; the shoulder needs far less in normal poses (table 4). Check the c1 rating
-on mjbots' hardware page and keep `servo.max_current_A` at or below it.
+The moteus-c1 is rated 20 A peak and 5 A continuous without a heat sink (14 A with thermal management, mjbots
+hardware reference). Here it sits on standoffs in a closed bay, so the uncooled rating applies. It
+does not matter for G (its windings limit it to 1.3 A), but it caps T at 0.72 N m continuous, below the
+0.97 N m the MN3508 itself could carry. Peaks are not affected (the c1 takes 20 A for short times).
+moteus measures its own temperature and lowers the current limit as it heats up, so a long
+overload makes the arm sag; it does not damage the controller.
 
 ## 4. Arm torque budget
 
@@ -94,11 +98,11 @@ fingertip, so key force lowers the shoulder and elbow load; it is left out (cons
 
 | Configuration | Shoulder: keyboard typ / max / stretched | Elbow: keyboard max / stretched | Shoulder actuator: continuous / peak | Verdict |
 |---|---|---|---|---|
-| A  recommended: G base and elbow, T shoulder, keep the Miuzei servo at the wrist | 0.56 / 0.68 / 0.71 N m | 0.11 / 0.14 N m | T: 0.97 / 1.74 N m | works, with margin |
-| B  four actuators (G base/elbow/wrist, T shoulder) + 0.5 N m shoulder spring | 0.41 / 0.69 / 0.74 N m | 0.33 / 0.38 N m | T: 0.97 / 1.74 N m | works, with margin |
-| B0 four actuators, no spring | 0.91 / 1.19 / 1.24 N m | 0.33 / 0.38 N m | T: 0.97 / 1.74 N m | runs hot over the keyboard (typical load near the continuous rating); needs the spring |
+| A  recommended: G base and elbow, T shoulder, keep the Miuzei servo at the wrist | 0.56 / 0.68 / 0.71 N m | 0.11 / 0.14 N m | T: 0.72 / 1.74 N m | works, but the shoulder runs close to its continuous rating at the far edge of the keyboard; the shoulder spring adds margin |
+| B  four actuators (G base/elbow/wrist, T shoulder) + 0.5 N m shoulder spring | 0.41 / 0.69 / 0.74 N m | 0.33 / 0.38 N m | T: 0.72 / 1.74 N m | works, but the shoulder runs close to its continuous rating at the far edge of the keyboard; a stronger spring adds margin |
+| B0 four actuators, no spring | 0.91 / 1.19 / 1.24 N m | 0.33 / 0.38 N m | T: 0.72 / 1.74 N m | shoulder overheats over the keyboard; needs the shoulder spring |
 | C  budget: G base/shoulder/elbow, servo wrist + 0.5 N m shoulder spring | 0.07 / 0.18 / 0.21 N m | 0.11 / 0.14 N m | G: 0.50 / 1.17 N m | works, with margin |
-| D  all G, no spring (not recommended) | 0.91 / 1.19 / 1.24 N m | 0.33 / 0.38 N m | G: 0.50 / 1.17 N m | shoulder overheats over the keyboard; needs the spring or the T variant |
+| D  all G, no spring (not recommended) | 0.91 / 1.19 / 1.24 N m | 0.33 / 0.38 N m | G: 0.50 / 1.17 N m | shoulder overheats over the keyboard; needs the shoulder spring or the T variant |
 
 The elbow (and the wrist, where it is an actuator) uses G: continuous 0.50 N m covers it with room to spare. The base carries no gravity load; it only accelerates the arm.
 
@@ -112,9 +116,11 @@ peak rating covers.
 
 **Shoulder gravity spring.** A spring that carries about 0.5 N m at the shoulder over the
 keyboard (a torsion spring on the shoulder axis, or an extension spring from the turntable to a
-lever on the upper arm) is what makes configurations B and C work. In A it is optional; there it
-halves the shoulder's heat and makes the arm sink slowly instead of dropping when power is cut.
-Set it so the unpowered arm just floats in the middle of the keyboard.
+lever on the upper arm) is what makes configurations B and C work. A works without it, but close
+to the shoulder controller's continuous rating at the far edge of the keyboard; the spring takes
+most of the shoulder's load and heat away and makes the arm sink slowly instead of dropping when
+power is cut. Recommended in every configuration. Set it so the unpowered arm just floats in the
+middle of the keyboard.
 
 ### Copper loss to hold the arm (shoulder, configuration A)
 
@@ -175,7 +181,7 @@ Two 6706ZZ (61706-2Z) (30 x 37 x 4 mm) side by side, inner rings pressed on the 
 | | Value |
 |---|---|
 | Fingertip force if the shoulder pushes at its peak setting (T, 1.74 N m) | 6.7 N |
-| Same with the current limit for normal use (`servo.max_current_A` = 4 A on T) | 2.2 N |
+| Same with the current limit for normal use (`servo.max_current_A` = 6 A on T: holds the stretched-out arm and accelerates it) | 3.3 N |
 | Same for a Miuzei servo at stall (1.96 N m) | 7.5 N, and it does not notice the contact |
 | Fingertip speed at 120 deg/s on the shoulder | 0.54 m/s |
 
@@ -189,13 +195,13 @@ fingers, not surprising people, and stopping when something is wrong (see README
 |---|---|---|---|---|---|
 | Size (mm) | 40 x 20 x 40.5 (54.5 with ears) | 48 x 48 x 65.1 | 48 x 48 x 75.2 | dia 40 x 55.55 | dia 46 x 37.9 |
 | Mass (g) | 60 | 317 | 332 | 210 | not published |
-| Continuous torque (N m) | not rated | 0.50 | 0.97 | 1.8 | 0.8 |
+| Continuous torque (N m) | not rated | 0.50 | 0.72 | 1.8 | 0.8 |
 | Peak torque (N m) | 1.96 | 1.17 | 1.74 | 3.3 | 3.0 |
 | Ratio | ~300:1 spur | 7:1 planetary | 7:1 planetary | 50:1 harmonic | 7:1 planetary |
 | Backlash (deg) | 0.5-1 (typ.) | 0.16 (nominal) | 0.16 | ~0.01 (35 arcsec repeatability) | not published |
 | Feedback | none to the host | motor + output absolute, current, CAN-FD | same | dual absolute encoders, CAN | dual 14-bit encoders, CAN |
 | Backdrivable | no | yes | yes | barely | yes (QDD) |
-| Price each | $13-18 | see BOM.md | see BOM.md | $448-646 | $89-137 |
+| Price each | $13-18 | see BOM.md | see BOM.md | $448-646 | $89-161 |
 
 The QDD48 is bigger and heavier than the hobby servo it replaces: that is the price of a
 real motor controller, two absolute encoders and bearings that can take the arm's loads.

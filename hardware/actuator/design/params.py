@@ -142,7 +142,7 @@ USER_PILOT_D = 6.0           # optional H7 centring hole in the output face
 # Output-encoder (MA600, off axis) and its ring magnet
 # --------------------------------------------------------------------------
 RING_MAGNET = dict(OD=32.0, ID=22.0, T=4.0, mass=12.7,
-                   note="diametric NdFeB ring supplied with the mjbots MA600 breakout")
+                   note="diametric NdFeB ring, sold by mjbots separately from the MA600 breakout")
 MAGNET_SPIGOT_H = 1.0        # centres the ring magnet on the rear plate
 MA600_GAP = 0.4              # chip edge of the board to magnet OD (mjbots: <= 0.5)
 # MA600 breakout outline: MEASURE from the mjbots STEP. Assumed: chip centred on
@@ -198,8 +198,9 @@ FASTENERS = [
          where="MA600 board to the printed shelf of cap 105 (self-tapping into the plastic)"),
     dict(item="M3 x 6 low-head socket cap screw, DIN 7984, 8.8", qty=4, variants="GT",
          where="motor base through the bulkhead (must not reach the windings)"),
-    dict(item="M2.5 x 5 low-head socket cap screw, DIN 7984, 8.8", qty=4, variants="G",
-         where="rotor hub 206G to the GM3506 rotor"),
+    dict(item="M2.5 x 5 button head socket screw, ISO 7380, A2", qty=4, variants="G",
+         where="rotor hub 206G to the GM3506 rotor (head no taller than 2.0 mm; DIN 7984 is not "
+               "stocked in M2.5, an ISO 14580 low head also fits)"),
     dict(item="M3 x 5 low-head socket cap screw, DIN 7984, 8.8", qty=4, variants="T",
          where="rotor hub 206T to the MN3508 prop mount"),
     dict(item="Dowel pin 3 m6 x 8, ISO 8734, hardened", qty=1, variants="GT",
@@ -229,7 +230,7 @@ C1_STANDOFF_D = 5.0
 # Rotor hub (couples the motor's rotor to the sun rod)
 # --------------------------------------------------------------------------
 HUB_T = 2.5                  # disc that the rotor screws clamp
-HEAD_H = 2.0                 # DIN 7984 low-head cap screws on the hub
+HEAD_H = 2.0                 # low-head screws on the hub (DIN 7984 M3, ISO 7380 M2.5)
 HUB_TO_MAGNET = 0.5
 HUB_CUP_SKIRT = 3.0          # G: skirt that centres the hub on the bell OD (MEASURE: bell's
 HUB_CUP_WALL = 1.0           #    cylindrical length at the top must be >= this)

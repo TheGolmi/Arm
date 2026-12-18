@@ -1,0 +1,7 @@
+# Packages for the QDD48 design scripts in design/ (python build_all.py).
+# Tested with Python 3.13 and these versions.
+cadquery==2.8.0
+ezdxf==1.4.5
+matplotlib==3.11.2
+numpy==2.5.5
+shapely==2.2.0

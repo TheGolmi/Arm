@@ -1888,14 +1888,15 @@ def run(which=None, png=False, preview_dir=None):
     order = lambda k: (0 if k in ("G", "T") else 1, k)          # noqa: E731  assemblies first, then by number
     keys = sorted((k for k in SHEETS if which is None or k in which), key=order)
     set_path = OUT / f"QDD48_drawing_set_rev{P.REVISION}.pdf"
-    pdf = PdfPages(set_path) if which is None else None
+    meta = {"CreationDate": None}          # reproducible files: a sheet only changes when its drawing does
+    pdf = PdfPages(set_path, metadata=meta) if which is None else None
     for k in keys:
         res = SHEETS[k]()
         pages = res if isinstance(res, list) else [res]
         t = pages[0].title.lower().split(" (")[0] if len(pages) > 1 else pages[0].title.lower()
         name = f"QDD48-{k}_{t.replace(' ', '_').replace('(', '').replace(')', '').replace('/', '_')}"
         name = "".join(ch for ch in name if ch.isalnum() or ch in "_-.")
-        with PdfPages(OUT / f"{name}.pdf") as part_pdf:
+        with PdfPages(OUT / f"{name}.pdf", metadata=meta) as part_pdf:
             for i, S in enumerate(pages):
                 stem = name if len(pages) == 1 else f"{name}_sheet{i + 1}"
                 pv = None
