@@ -43,7 +43,8 @@ REACH_RANGE = (0.08, 0.21)   # m, horizontal distance base axis -> wrist over th
 M_UPPER_LINK = 0.045
 M_FORE_LINK = 0.040
 M_TIP = 0.035                # wrist bracket + finger + camera (camera 12 g)
-M_SERVO_WRIST = 0.070        # Miuzei 20 kg servo + horn, for the budget configuration
+M_SERVO_WRIST = 0.070        # Miuzei 20 kg servo + horn, kept at the wrist in configurations A and C
+SPRING_NM = 0.5              # shoulder gravity spring (configurations B and C), assist over the keyboard
 
 # Comparison data (manufacturer / listing figures)
 MIUZEI = dict(name="Miuzei 20 kg servo (DS3218 class)", size="40 x 20 x 40.5 (54.5 with ears)",
@@ -237,13 +238,18 @@ def configurations(act_mass: dict) -> dict:
     g = act_mass["G"] / 1000
     t = act_mass["T"] / 1000
     base = dict(upper_link=M_UPPER_LINK, fore_link=M_FORE_LINK, tip=M_TIP)
+    sp = SPRING_NM
     return {
-        "A  recommended: G base/elbow/wrist, T shoulder":
-            dict(base, elbow_act=g, wrist_act=g, shoulder="T", elbow="G", wrist="G"),
-        "B  budget: 3 x G, keep the Miuzei servo at the wrist":
-            dict(base, elbow_act=g, wrist_act=M_SERVO_WRIST, shoulder="G", elbow="G", wrist="servo"),
-        "C  all G, no spring (not recommended)":
-            dict(base, elbow_act=g, wrist_act=g, shoulder="G", elbow="G", wrist="G"),
+        "A  recommended: G base and elbow, T shoulder, keep the Miuzei servo at the wrist":
+            dict(base, elbow_act=g, wrist_act=M_SERVO_WRIST, shoulder="T", spring=0.0),
+        f"B  four actuators (G base/elbow/wrist, T shoulder) + {sp} N m shoulder spring":
+            dict(base, elbow_act=g, wrist_act=g, shoulder="T", spring=sp),
+        "B0 four actuators, no spring":
+            dict(base, elbow_act=g, wrist_act=g, shoulder="T", spring=0.0),
+        f"C  budget: G base/shoulder/elbow, servo wrist + {sp} N m shoulder spring":
+            dict(base, elbow_act=g, wrist_act=M_SERVO_WRIST, shoulder="G", spring=sp),
+        "D  all G, no spring (not recommended)":
+            dict(base, elbow_act=g, wrist_act=g, shoulder="G", spring=0.0),
     }
 
 
@@ -257,13 +263,15 @@ def budget(cfg: dict) -> dict:
         r = REACH_RANGE[0] + (REACH_RANGE[1] - REACH_RANGE[0]) * i / (n - 1)
         q1, q2 = ik(r, dz)
         jt = joint_torques(q1, q2, cfg)
-        res["kb_sh"] = max(res["kb_sh"], abs(jt["shoulder"]))
+        sh = abs(jt["shoulder"] - cfg.get("spring", 0.0))
+        res["kb_sh"] = max(res["kb_sh"], sh)
         res["kb_el"] = max(res["kb_el"], abs(jt["elbow"]))
         res["kb_wr"] = max(res["kb_wr"], abs(jt["wrist"]))
-        typ.append(abs(jt["shoulder"]))
+        typ.append(sh)
     res["kb_sh_typ"] = sum(typ) / len(typ)
     jt = joint_torques(0.0, 0.0, cfg, tip_down=False)       # arm straight out, horizontal
-    res["ext_sh"], res["ext_el"] = abs(jt["shoulder"]), abs(jt["elbow"])
+    res["ext_sh"] = abs(jt["shoulder"] - cfg.get("spring", 0.0))
+    res["ext_el"] = abs(jt["elbow"])
     # inertia about the shoulder (arm stretched) for the dynamic margin
     J = (cfg["upper_link"] * (L_UPPER / 2) ** 2 / 3 * 4 + cfg["elbow_act"] * L_UPPER ** 2
          + cfg["fore_link"] * (L_UPPER + L_FORE / 2) ** 2 + cfg["wrist_act"] * (L_UPPER + L_FORE) ** 2
@@ -473,16 +481,23 @@ def build_report() -> str:
         elif ok_kb and ok_ext and ok_el:
             v = ("works, but the shoulder runs close to its continuous rating at the far edge "
                  "of the keyboard; the spring adds margin")
-        elif b["kb_sh_typ"] <= cont and ok_ext and ok_el:
+        elif b["kb_sh_typ"] <= 0.8 * cont and ok_ext and ok_el:
             v = "works in typical poses; add the shoulder spring for margin"
+        elif b["kb_sh_typ"] <= cont and ok_ext and ok_el:
+            v = "runs hot over the keyboard (typical load near the continuous rating); needs the spring"
         else:
             v = "shoulder overheats over the keyboard; needs the spring or the T variant"
         verdicts[name] = v
         w(f"| {name} | {b['kb_sh_typ']:.2f} / {b['kb_sh']:.2f} / {b['ext_sh']:.2f} N m | "
           f"{b['kb_el']:.2f} / {b['ext_el']:.2f} N m | {sk}: {cont:.2f} / {peak:.2f} N m | {v} |")
     w("")
-    w(f"Elbow and wrist use the G actuator: continuous {caps['G']['T_cont']:.2f} N m covers both "
-      "with room to spare. The base carries no gravity load; it only accelerates the arm.")
+    w(f"The elbow (and the wrist, where it is an actuator) uses G: continuous {caps['G']['T_cont']:.2f} N m"
+      " covers it with room to spare. The base carries no gravity load; it only accelerates the arm.")
+    w("")
+    w("The actuators weigh about five times as much as the servos they replace, and the elbow and")
+    w("wrist actuators hang far out from the shoulder. Keeping the light Miuzei servo at the wrist")
+    w("(configuration A) takes about 0.5 N m off the shoulder. The wrist only points the fingertip,")
+    w("so it loses little: its backlash moves the fingertip by about 0.3-0.7 mm.")
     w("")
     cfgA = list(configurations(masses).values())[0]
     bA = budget(cfgA)
@@ -491,11 +506,11 @@ def build_report() -> str:
       f" accelerating it at 500 deg/s^2 takes {bA['J_shoulder']*acc_rad:.2f} N m on top of gravity, which the")
     w("peak rating covers.")
     w("")
-    w("**Shoulder gravity spring (optional, recommended).** A spring that carries about 0.5 N m at the")
-    w("shoulder in the middle of the keyboard (for example a torsion spring on the shoulder axis, or an")
-    w("extension spring from the turntable to a lever on the upper arm) halves the shoulder's heat,")
-    w("lets configuration B or C work, and makes the arm sink slowly instead of dropping when power")
-    w("is cut.")
+    w(f"**Shoulder gravity spring.** A spring that carries about {SPRING_NM} N m at the shoulder over the")
+    w("keyboard (a torsion spring on the shoulder axis, or an extension spring from the turntable to a")
+    w("lever on the upper arm) is what makes configurations B and C work. In A it is optional; there it")
+    w("halves the shoulder's heat and makes the arm sink slowly instead of dropping when power is cut.")
+    w("Set it so the unpowered arm just floats in the middle of the keyboard.")
     w("")
     w("### Copper loss to hold the arm (shoulder, configuration A)")
     w("")

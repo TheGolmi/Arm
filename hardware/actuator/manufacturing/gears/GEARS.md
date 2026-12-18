@@ -36,7 +36,7 @@ layer `REF` and the planet bore on layer `BORE`. Notes are on layer `NOTES`. Not
 | Base diameter d_b | 5.638 | 14.095 | 33.829 |
 | Tip diameter d_a | 7.300 | 15.700 | 35.000 |
 | Root diameter d_f | 5.050 | 13.450 | 36.900 |
-| Face width | 13.1 (G) / 9.1 (T) | 6.0 | 7.2 |
+| Face width | 13.1 (G) / 10.5 (T) | 6.0 | 7.2 |
 | Generating tool | rack, tip radius 0.25 m | rack, tip radius 0.25 m | 30-tooth shaper, tip dia 15.90, corner radius 0.2 m |
 | Smallest root-fillet radius | 0.150 | 0.162 | 0.102 |
 | Tooth thickness on d (circular), nominal | 0.8946 | 0.6762 | space width 0.6762 |
@@ -72,10 +72,10 @@ thickness, which keeps the backlash of each mesh between 0.02 and 0.04 mm.
   diameter must not exceed about 0.17 mm (fillet radius minus a 0.015 mm spark gap, times 2).
   A 0.10 mm wire is recommended.
 * **Sun rod (QDD48-205):** wire-EDM the 12-tooth profile along the full length of the rod
-  (35.9 mm for -205G, 14.1 mm for -205T, plus stock), cut as a slug from
+  (35.9 mm for -205G, 15.5 mm for -205T, plus stock), cut as a slug from
   bar or block. Then turn the shank on a lathe, holding the teeth in a collet. The shank
   (d4.8 h6) is smaller than the 5.05 root circle, so turning leaves it fully round
-  and leaves 13.1 mm (G) / 9.1 mm (T) of teeth at the front end.
+  and leaves 13.1 mm (G) / 10.5 mm (T) of teeth at the front end.
 * **Planet (QDD48-204):** cut the 8 K6 bore (start hole, then skim cuts) and the teeth in the
   same set-up, so the bore is concentric with the pitch circle. Several planets can be cut as a
   stack from 6 mm plate or as one tall bar that is then sliced and faced.

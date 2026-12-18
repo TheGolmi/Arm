@@ -486,7 +486,8 @@ CACHE = HERE / ".cache" / "gear_profiles.npz"
 
 
 def load_profiles() -> dict:
-    """Outlines for the CAD (regenerated if the cache is missing or older than params)."""
+    """Outlines, half-space curves and tip radii for the CAD (regenerated if the cache is
+    missing or older than params.py / gears.py)."""
     src = max((HERE / "params.py").stat().st_mtime, Path(__file__).stat().st_mtime)
     if not CACHE.exists() or CACHE.stat().st_mtime < src:
         g = build_gears()
@@ -497,8 +498,12 @@ def load_profiles() -> dict:
 
 def _save_cache(g):
     CACHE.parent.mkdir(exist_ok=True)
-    np.savez_compressed(CACHE, sun=g["sun"]["outline"], planet=g["planet"]["outline"],
-                        ring=g["ring"]["outline"])
+    arrays = {}
+    for k in ("sun", "planet", "ring"):
+        arrays[k] = g[k]["outline"]
+        arrays[k + "_half"] = g[k]["half"]
+        arrays[k + "_tip"] = np.array([g[k]["r_tip"], g[k]["r_root"], g[k]["z"]])
+    np.savez_compressed(CACHE, **arrays)
 
 
 def inspection(g: dict) -> dict:

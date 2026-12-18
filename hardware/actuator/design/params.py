@@ -41,6 +41,10 @@ WALL_MIN = 1.5               # thinnest wall anywhere
 REGISTER_OD = 46.0           # spigot outer diameter, g6 (groove OD H7)
 REGISTER_ID = MOTOR_BORE_D   # spigot inner diameter = continuation of the bore
 REGISTER_H = 1.5             # spigot height; groove is 0.1 deeper
+MID_ROUND_D = 47.0           # main housing is round (not square) around the motor, to save mass;
+                             # square again from FRONT_SQUARE_LEAD before the MA600 window
+FRONT_SQUARE_LEAD = 2.5
+NOSE_D = 46.4                # ring housing: round nose around the output bearings
 LIP_T = 1.0                  # front lip plate (stainless) that retains the bearings
 LIP_ID = 35.2                # touches the outer race only (61706 D1 ~ 34.8)
 OUTPUT_GAP = 0.5             # lip plate to output plate
@@ -126,7 +130,7 @@ OUTPUT_PLATE_D = 38.0
 OUTPUT_PLATE_T = 3.0
 OUTPUT_PILOT_D = 10.0        # plate spigot into the carrier shaft (g6 / H7)
 OUTPUT_PILOT_H = 1.5
-OUTPUT_SCREW_PCD = 12.0      # 4x M2.5 countersunk, plate to carrier
+OUTPUT_SCREW_PCD = 14.0      # 4x M2.5 countersunk, plate to carrier (clear of the pilot recess)
 OUTPUT_DOWEL = (3.0, 10.0, 60.0)   # dia, radius, angle: torque key, plate to carrier
 USER_SCREW_PCD = 30.0        # 4x M3 blind tapped, your link bolts here
 USER_THREAD_DEPTH = 2.5
@@ -147,8 +151,30 @@ MA600_BOARD = dict(L=21.0, W=7.0, T=1.6, hole_pitch=16.0, hole_d=2.7,
 MA600_WINDOW_W = 26.0        # y-span of the window in the +x wall
 MA600_CAP_T = 1.5            # cap outer wall
 MA600_CAP_SCREW_Y = 16.5     # 2x M2.5 into the housing +x face
-MA600_SHELF_T = 1.5          # printed shelf in front of the board; M2 screws + nuts clamp the board
+MA600_SHELF_T = 1.5          # printed shelf in front of the board; 2x M2 x 3 screws from the chip
+                             # side thread into it (no room for nuts in front of the board)
 MA600_SHELF_R_MIN = 17.5     # shelf stays outside the carrier rear plate (34 mm)
+
+MA600_CAP_DEPTH = 4.0        # cap stands this far proud of the +x face (MEASURE: GH plug)
+
+# --------------------------------------------------------------------------
+# Screws, windows and other details used by the CAD
+# --------------------------------------------------------------------------
+CORNER_SCREW_XY = 19.83      # 4x M2.5 x 12 countersunk (ISO 10642) from the ring housing's flange
+                             # face into the main housing
+CORNER_TAP_DEPTH = 6.5
+LIP_OD = NOSE_D
+LIP_SCREW_R = 21.3           # 4x M2 x 4 button head (ISO 7380) at the side midpoints
+SIDE_MOUNT_Y = 12.0          # 2x M3 per side face, 5 deep: bolt your brackets here
+SIDE_MOUNT_DEPTH = 5.0
+SIDE_MOUNT_BEHIND_FRONT = 6.0   # main housing: hole line this far behind its front face
+BAY_WINDOW_W = 24.0          # cable / lightening windows in all four walls of the electronics bay
+MOTOR_WIRE_SLOT = (15.0, 19.5, -110.0, -70.0)   # r_in, r_out, from, to (deg): motor leads
+COVER_SCREW_XY = 21.0        # 4x M2 x 5 countersunk into the housing's rear face
+OUTPUT_BOSS_D = 29.0         # boss on the back of the output plate, clamps on the carrier shaft
+HUB_BOSS_D = 6.2             # longer bond on the sun shank; clears the screw heads
+HUB_BOND_GAP = 0.05          # diametral gap for Loctite 638
+JIG_SUN_BORE = 7.32          # centring jig QDD48-901 fits over the sun's 7.30 tip circle
 
 # --------------------------------------------------------------------------
 # Motor controller and its encoder magnet
@@ -316,6 +342,20 @@ def stack(variant: str) -> dict:
     else:
         s["ring_mag_rear"] = s["hub_heads"] + HUB_TO_MAGNET
         s["ring_mag_front"] = s["ring_mag_rear"] + RING_MAGNET["T"]
+    # the MA600's connector hangs below the board (towards the motor): keep it 0.5 mm
+    # above whatever spins under it (bell top, hub cup), moving the magnet forward if needed
+    b = MA600_BOARD
+    x_conn = RING_MAGNET["OD"] / 2 + MA600_GAP + b["W"] - b["conn_d"]
+    z_clear = []
+    if m.bell_d / 2 > x_conn:
+        z_clear.append(zmt + 0.5)
+    if VARIANTS[variant].hub_style == "cup" and m.bell_d / 2 + HUB_CUP_WALL > x_conn:
+        z_clear.append(s["hub_front"] + 0.5)
+    mid_min = max(z_clear, default=-1e9) + b["conn_h"] - b["chip_h"] / 2
+    mid = 0.5 * (s["ring_mag_rear"] + s["ring_mag_front"])
+    s["ma600_conn_shift"] = max(0.0, mid_min - mid)
+    s["ring_mag_rear"] += s["ma600_conn_shift"]
+    s["ring_mag_front"] += s["ma600_conn_shift"]
     s["ma600_mid"] = 0.5 * (s["ring_mag_rear"] + s["ring_mag_front"])
     s["rear_plate_rear"] = s["ring_mag_front"]
     s["rear_plate_front"] = s["rear_plate_rear"] + REAR_PLATE_T
@@ -340,6 +380,7 @@ def stack(variant: str) -> dict:
     s["ma600_chip_rear"] = s["ma600_mid"] - MA600_BOARD["chip_h"] / 2
     s["ma600_board_rear"] = s["ma600_chip_rear"] + MA600_BOARD["chip_h"]
     s["ma600_board_front"] = s["ma600_board_rear"] + MA600_BOARD["T"]
+    s["ma600_conn_rear"] = s["ma600_board_rear"] - MA600_BOARD["conn_h"]
     s["window_rear"] = zmt - 1.0
     s["window_front"] = s["main_housing_front"] - 1.0
     s["length"] = s["output_face"] - s["cover_rear"]
@@ -365,6 +406,8 @@ def check_stack(variant: str) -> list[str]:
         p.append(f"{variant}: MA600 board touches the carrier rear plate")
     if s["sun_teeth_rear"] > s["rear_plate_rear"]:
         p.append(f"{variant}: sun teeth start behind the rear plate")
+    if s["ma600_conn_rear"] < s["motor_top"] + 0.45:
+        p.append(f"{variant}: MA600 connector too close to the motor")
     if m.hollow_id and m.hollow_id < SUN_SHANK_D + 0.6:
         p.append(f"{variant}: sun shank does not clear the hollow shaft")
     if s["ring_mag_rear"] - s["motor_top"] < 0.5:

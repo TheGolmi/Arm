@@ -1,0 +1,269 @@
+{
+ "QDD48-101G": {
+  "title": "Main housing (G)",
+  "material": "6061-T6 aluminium",
+  "finish": "Type II anodize, black; mask the register spigot (46 g6) and the 43 H7 bore",
+  "process": "CNC milling, 3+ set-ups",
+  "qty": 1,
+  "mass_g": 76.95,
+  "datum": "z = 0 on the motor mounting face (front face of the bulkhead)",
+  "notes": "Bay standoffs 2.9 mm tall.",
+  "files": [
+   "step/QDD48-101G_main_housing.step",
+   "stl/prototype/QDD48-101G_main_housing.stl"
+  ]
+ },
+ "QDD48-101T": {
+  "title": "Main housing (T)",
+  "material": "6061-T6 aluminium",
+  "finish": "Type II anodize, black; mask the register spigot (46 g6) and the 43 H7 bore",
+  "process": "CNC milling, 3+ set-ups",
+  "qty": 1,
+  "mass_g": 87.95,
+  "datum": "z = 0 on the motor mounting face (front face of the bulkhead)",
+  "notes": "Bay standoffs 6.9 mm tall.",
+  "files": [
+   "step/QDD48-101T_main_housing.step",
+   "stl/prototype/QDD48-101T_main_housing.stl"
+  ]
+ },
+ "QDD48-102": {
+  "title": "Ring housing (ring gear 72T + bearing seat)",
+  "material": "7075-T6 aluminium",
+  "finish": "Chemical film (MIL-DTL-5541 Type II) or bare. Do not anodize.",
+  "process": "CNC milling/turning, then wire-EDM teeth (QDD48-102_ring_72T_internal.dxf)",
+  "qty": 1,
+  "mass_g": 37.76,
+  "datum": "z = 0 on the rear face (the face with the register groove)",
+  "notes": "STEP = blank as it leaves the CNC shop (centre pre-bored for the EDM wire); teeth from the DXF.",
+  "files": [
+   "step/QDD48-102_ring_housing_blank.step",
+   "stl/prototype/QDD48-102_ring_housing.stl"
+  ]
+ },
+ "QDD48-103": {
+  "title": "Bearing lip plate",
+  "material": "304 stainless steel sheet, 1.0 mm",
+  "finish": "Deburr",
+  "process": "Laser or waterjet cut (QDD48-103_lip_plate.dxf)",
+  "qty": 1,
+  "mass_g": 5.53,
+  "datum": "z = 0 on the face against the ring housing",
+  "notes": "",
+  "files": [
+   "step/QDD48-103_bearing_lip_plate.step",
+   "stl/prototype/QDD48-103_bearing_lip_plate.stl",
+   "dxf/QDD48-103_lip_plate.dxf"
+  ]
+ },
+ "QDD48-104": {
+  "title": "Rear cover",
+  "material": "PETG or ASA (or PA12, MJF/SLS)",
+  "finish": "As printed",
+  "process": "3D print, flat side down, 4 walls, 40 % infill",
+  "qty": 1,
+  "mass_g": 3.24,
+  "datum": "z = 0 on the outer (rear) face",
+  "notes": "",
+  "files": [
+   "step/QDD48-104_rear_cover.step",
+   "stl/QDD48-104_rear_cover.stl"
+  ]
+ },
+ "QDD48-105G": {
+  "title": "MA600 encoder cap (G)",
+  "material": "PETG or ASA (or PA12, MJF/SLS)",
+  "finish": "As printed",
+  "process": "3D print, outer face down, supports under the shelf",
+  "qty": 1,
+  "mass_g": 1.64,
+  "datum": "assembly coordinates (z = 0 on the motor face)",
+  "notes": "MA600 board fixed to the shelf with 2x M2 x 3 from the chip side.",
+  "files": [
+   "step/QDD48-105G_ma600_encoder_cap.step",
+   "stl/QDD48-105G_ma600_encoder_cap.stl"
+  ]
+ },
+ "QDD48-105T": {
+  "title": "MA600 encoder cap (T)",
+  "material": "PETG or ASA (or PA12, MJF/SLS)",
+  "finish": "As printed",
+  "process": "3D print, outer face down, supports under the shelf",
+  "qty": 1,
+  "mass_g": 1.41,
+  "datum": "assembly coordinates (z = 0 on the motor face)",
+  "notes": "MA600 board fixed to the shelf with 2x M2 x 3 from the chip side.",
+  "files": [
+   "step/QDD48-105T_ma600_encoder_cap.step",
+   "stl/QDD48-105T_ma600_encoder_cap.stl"
+  ]
+ },
+ "QDD48-201": {
+  "title": "Carrier shaft",
+  "material": "7075-T6 aluminium",
+  "finish": "Chemical film or bare (no anodize on the 30 k5 bearing seat)",
+  "process": "CNC turning + milling",
+  "qty": 1,
+  "mass_g": 16.11,
+  "datum": "z = 0 on the rear face (planet side, under the bosses)",
+  "notes": "",
+  "files": [
+   "step/QDD48-201_carrier_shaft.step",
+   "stl/prototype/QDD48-201_carrier_shaft.stl"
+  ]
+ },
+ "QDD48-202": {
+  "title": "Carrier rear plate",
+  "material": "7075-T6 aluminium (must be non-magnetic)",
+  "finish": "Chemical film or bare",
+  "process": "CNC turning + drilling",
+  "qty": 1,
+  "mass_g": 7.56,
+  "datum": "z = 0 on the rear face (magnet side, under the spigot)",
+  "notes": "",
+  "files": [
+   "step/QDD48-202_carrier_rear_plate.step",
+   "stl/prototype/QDD48-202_carrier_rear_plate.stl"
+  ]
+ },
+ "QDD48-203": {
+  "title": "Output plate",
+  "material": "7075-T6 aluminium",
+  "finish": "Type II anodize, black; mask the 10 g6 pilot",
+  "process": "CNC turning + drilling",
+  "qty": 1,
+  "mass_g": 11.56,
+  "datum": "z = 0 on the rear face of the flange (the boss and pilot are at z < 0)",
+  "notes": "",
+  "files": [
+   "step/QDD48-203_output_plate.step",
+   "stl/prototype/QDD48-203_output_plate.stl"
+  ]
+ },
+ "QDD48-204": {
+  "title": "Planet gear 30T",
+  "material": "17-4PH H900 stainless (alt. 4140 pre-hardened 28-32 HRC)",
+  "finish": "None",
+  "process": "Wire EDM, teeth and bore in one set-up (QDD48-204_planet_30T.dxf)",
+  "qty": 3,
+  "mass_g": 5.46,
+  "datum": "z = 0 on one face; symmetric",
+  "notes": "",
+  "files": [
+   "step/QDD48-204_planet_gear_30t.step",
+   "stl/prototype/QDD48-204_planet_gear_30t.stl"
+  ]
+ },
+ "QDD48-205G": {
+  "title": "Sun rod 12T (G)",
+  "material": "17-4PH H900 stainless (alt. 4140 pre-hardened 28-32 HRC)",
+  "finish": "None",
+  "process": "Wire-EDM the teeth along the full rod, then turn the shank (QDD48-205_sun_12T.dxf)",
+  "qty": 1,
+  "mass_g": 6.28,
+  "datum": "z = 0 on the rear end of the rod",
+  "notes": "",
+  "files": [
+   "step/QDD48-205G_sun_rod_12t.step",
+   "stl/prototype/QDD48-205G_sun_rod_12t.stl"
+  ]
+ },
+ "QDD48-205T": {
+  "title": "Sun rod 12T (T)",
+  "material": "17-4PH H900 stainless (alt. 4140 pre-hardened 28-32 HRC)",
+  "finish": "None",
+  "process": "Wire-EDM the teeth along the full rod, then turn the shank (QDD48-205_sun_12T.dxf)",
+  "qty": 1,
+  "mass_g": 3.15,
+  "datum": "z = 0 on the rear end of the rod",
+  "notes": "",
+  "files": [
+   "step/QDD48-205T_sun_rod_12t.step",
+   "stl/prototype/QDD48-205T_sun_rod_12t.stl"
+  ]
+ },
+ "QDD48-206G": {
+  "title": "Rotor hub (G)",
+  "material": "7075-T6 aluminium",
+  "finish": "Bare",
+  "process": "CNC turning + milling",
+  "qty": 1,
+  "mass_g": 7.63,
+  "datum": "z = 0 on the face that sits on the motor's rotor",
+  "notes": "Sun rod bonded in with Loctite 638.",
+  "files": [
+   "step/QDD48-206G_rotor_hub.step",
+   "stl/prototype/QDD48-206G_rotor_hub.stl"
+  ]
+ },
+ "QDD48-206T": {
+  "title": "Rotor hub (T)",
+  "material": "7075-T6 aluminium",
+  "finish": "Bare",
+  "process": "CNC turning + milling",
+  "qty": 1,
+  "mass_g": 1.69,
+  "datum": "z = 0 on the face that sits on the motor's rotor",
+  "notes": "Sun rod bonded in with Loctite 638.",
+  "files": [
+   "step/QDD48-206T_rotor_hub.step",
+   "stl/prototype/QDD48-206T_rotor_hub.stl"
+  ]
+ },
+ "QDD48-207G": {
+  "title": "c1 encoder magnet holder (G)",
+  "material": "6061-T6 aluminium (non-magnetic)",
+  "finish": "Bare",
+  "process": "CNC turning",
+  "qty": 1,
+  "mass_g": 0.47,
+  "datum": "z = 0 on the magnet end",
+  "notes": "On the sun rod's tail (G) or the motor's rear shaft (T); Loctite 638.",
+  "files": [
+   "step/QDD48-207G_c1_encoder_magnet_holder.step",
+   "stl/prototype/QDD48-207G_c1_encoder_magnet_holder.stl"
+  ]
+ },
+ "QDD48-207T": {
+  "title": "c1 encoder magnet holder (T)",
+  "material": "6061-T6 aluminium (non-magnetic)",
+  "finish": "Bare",
+  "process": "CNC turning",
+  "qty": 1,
+  "mass_g": 0.52,
+  "datum": "z = 0 on the magnet end",
+  "notes": "On the sun rod's tail (G) or the motor's rear shaft (T); Loctite 638.",
+  "files": [
+   "step/QDD48-207T_c1_encoder_magnet_holder.step",
+   "stl/prototype/QDD48-207T_c1_encoder_magnet_holder.stl"
+  ]
+ },
+ "QDD48-901": {
+  "title": "Sun centring jig (assembly tool)",
+  "material": "6061-T6 aluminium",
+  "finish": "Bare",
+  "process": "CNC turning",
+  "qty": 1,
+  "mass_g": 59.48,
+  "datum": "z = 0 on the nose end",
+  "notes": "37 g6 in the bearing bore, 7.32 H7 bore over the sun tips. Fits G and T.",
+  "files": [
+   "step/QDD48-901_sun_centring_jig.step",
+   "stl/QDD48-901_sun_centring_jig.stl"
+  ]
+ },
+ "QDD48-902": {
+  "title": "Bearing press sleeve (assembly tool)",
+  "material": "6061-T6 aluminium or printed PA12",
+  "finish": "Bare",
+  "process": "Turning (or 3D print)",
+  "qty": 1,
+  "mass_g": 4.23,
+  "datum": "z = 0 on the pressing end",
+  "notes": "",
+  "files": [
+   "step/QDD48-902_bearing_press_sleeve.step",
+   "stl/QDD48-902_bearing_press_sleeve.stl"
+  ]
+ }
+}

@@ -1,0 +1,274 @@
+{
+ "G": {
+  "total_g": 317.4,
+  "parts": {
+   "QDD48-101G": {
+    "title": "Main housing (G)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 76.95
+   },
+   "QDD48-102": {
+    "title": "Ring housing (ring gear 72T + bearing seat)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 37.76
+   },
+   "QDD48-103": {
+    "title": "Bearing lip plate",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 5.53
+   },
+   "QDD48-104": {
+    "title": "Rear cover",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 3.24
+   },
+   "QDD48-105G": {
+    "title": "MA600 encoder cap (G)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 1.64
+   },
+   "QDD48-201": {
+    "title": "Carrier shaft",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 16.11
+   },
+   "QDD48-202": {
+    "title": "Carrier rear plate",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 7.56
+   },
+   "QDD48-203": {
+    "title": "Output plate",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 11.56
+   },
+   "QDD48-204": {
+    "title": "Planet gear 30T",
+    "kind": "MTS",
+    "qty": 3,
+    "each_g": 5.46
+   },
+   "QDD48-205G": {
+    "title": "Sun rod 12T (G)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 6.28
+   },
+   "QDD48-206G": {
+    "title": "Rotor hub (G)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 7.63
+   },
+   "QDD48-207G": {
+    "title": "c1 encoder magnet holder (G)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 0.47
+   },
+   "MOTOR": {
+    "title": "iFlight iPower GM3506 gimbal motor",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 68.0
+   },
+   "MOTEUS-C1": {
+    "title": "mjbots moteus-c1 controller",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 8.9
+   },
+   "MA600": {
+    "title": "mjbots MA600 breakout (outline assumed)",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 1.5
+   },
+   "MAG-RING": {
+    "title": "Ring magnet 32 x 22 x 4, diametric",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 12.7
+   },
+   "MAG-C1": {
+    "title": "Magnet disc 6 x 2.5, diametric",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 0.53
+   },
+   "BRG-OUT": {
+    "title": "6706ZZ (61706-2Z)",
+    "kind": "OTS",
+    "qty": 2,
+    "each_g": 9.0
+   },
+   "BRG-PLANET": {
+    "title": "MR84ZZ",
+    "kind": "OTS",
+    "qty": 6,
+    "each_g": 0.6
+   },
+   "PIN-4x14": {
+    "title": "Dowel pin ISO 8734 4 m6 x 14",
+    "kind": "OTS",
+    "qty": 3,
+    "each_g": 1.38
+   },
+   "PIN-3x8": {
+    "title": "Dowel pin ISO 8734 3 m6 x 8",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 0.44
+   }
+  },
+  "allowances_g": {
+   "screws": 4.0,
+   "cables_and_connectors": 4.0,
+   "adhesive_and_grease": 0.5
+  }
+ },
+ "T": {
+  "total_g": 333.2,
+  "parts": {
+   "QDD48-101T": {
+    "title": "Main housing (T)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 87.95
+   },
+   "QDD48-102": {
+    "title": "Ring housing (ring gear 72T + bearing seat)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 37.76
+   },
+   "QDD48-103": {
+    "title": "Bearing lip plate",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 5.53
+   },
+   "QDD48-104": {
+    "title": "Rear cover",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 3.24
+   },
+   "QDD48-105T": {
+    "title": "MA600 encoder cap (T)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 1.41
+   },
+   "QDD48-201": {
+    "title": "Carrier shaft",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 16.11
+   },
+   "QDD48-202": {
+    "title": "Carrier rear plate",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 7.56
+   },
+   "QDD48-203": {
+    "title": "Output plate",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 11.56
+   },
+   "QDD48-204": {
+    "title": "Planet gear 30T",
+    "kind": "MTS",
+    "qty": 3,
+    "each_g": 5.46
+   },
+   "QDD48-205T": {
+    "title": "Sun rod 12T (T)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 3.15
+   },
+   "QDD48-206T": {
+    "title": "Rotor hub (T)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 1.69
+   },
+   "QDD48-207T": {
+    "title": "c1 encoder magnet holder (T)",
+    "kind": "MTS",
+    "qty": 1,
+    "each_g": 0.52
+   },
+   "MOTOR": {
+    "title": "T-Motor MN3508 KV380",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 82.0
+   },
+   "MOTEUS-C1": {
+    "title": "mjbots moteus-c1 controller",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 8.9
+   },
+   "MA600": {
+    "title": "mjbots MA600 breakout (outline assumed)",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 1.5
+   },
+   "MAG-RING": {
+    "title": "Ring magnet 32 x 22 x 4, diametric",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 12.7
+   },
+   "MAG-C1": {
+    "title": "Magnet disc 6 x 2.5, diametric",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 0.53
+   },
+   "BRG-OUT": {
+    "title": "6706ZZ (61706-2Z)",
+    "kind": "OTS",
+    "qty": 2,
+    "each_g": 9.0
+   },
+   "BRG-PLANET": {
+    "title": "MR84ZZ",
+    "kind": "OTS",
+    "qty": 6,
+    "each_g": 0.6
+   },
+   "PIN-4x14": {
+    "title": "Dowel pin ISO 8734 4 m6 x 14",
+    "kind": "OTS",
+    "qty": 3,
+    "each_g": 1.38
+   },
+   "PIN-3x8": {
+    "title": "Dowel pin ISO 8734 3 m6 x 8",
+    "kind": "OTS",
+    "qty": 1,
+    "each_g": 0.44
+   }
+  },
+  "allowances_g": {
+   "screws": 4.0,
+   "cables_and_connectors": 4.0,
+   "adhesive_and_grease": 0.5
+  }
+ }
+}
