@@ -41,6 +41,7 @@ WALL_MIN = 1.5               # thinnest wall anywhere
 REGISTER_OD = 46.0           # spigot outer diameter, g6 (groove OD H7)
 REGISTER_ID = MOTOR_BORE_D   # spigot inner diameter = continuation of the bore
 REGISTER_H = 1.5             # spigot height; groove is 0.1 deeper
+REGISTER_GROOVE_ID = 42.4    # groove inner wall clears the spigot's inside (only the OD locates)
 MID_ROUND_D = 47.0           # main housing is round (not square) around the motor, to save mass;
                              # square again from FRONT_SQUARE_LEAD before the MA600 window
 FRONT_SQUARE_LEAD = 2.5
@@ -118,8 +119,9 @@ CARRIER_SHAFT_PROUD = 0.2    # shaft front face stands this far past the bearing
 PLATE_D = 34.0               # carrier rear plate (fits through the 35.0 ring tip circle)
 REAR_PLATE_T = 3.0
 REAR_PLATE_CHAMFER = 1.0     # 45 deg on the magnet side, keeps the MA600 board clear
-PIN_D = 4.0                  # planet pins: ISO 8734 4m6 x 14 dowels
-PIN_L = 14.0
+PIN_D = 4.0                  # planet pins: 4 x 13.8 needle rollers (ISO 3096 / DIN 5402, grade G2):
+PIN_L = 13.8                 # ground and hardened, ~4.000/-0.003, so the MR84 inner rings slide on.
+                             # Pressed into the carrier shaft (4 P7), bonded into the rear plate (4 H7)
 PIN_DEPTH_CARRIER = 5.0
 PLANET_BOSS_D = 5.0          # raised boss that clamps the planet bearing inner ring
 PLANET_BOSS_H = 0.2
@@ -132,8 +134,8 @@ OUTPUT_PILOT_D = 10.0        # plate spigot into the carrier shaft (g6 / H7)
 OUTPUT_PILOT_H = 1.5
 OUTPUT_SCREW_PCD = 14.0      # 4x M2.5 countersunk, plate to carrier (clear of the pilot recess)
 OUTPUT_DOWEL = (3.0, 10.0, 60.0)   # dia, radius, angle: torque key, plate to carrier
-USER_SCREW_PCD = 30.0        # 4x M3 blind tapped, your link bolts here
-USER_THREAD_DEPTH = 2.5
+USER_SCREW_PCD = 30.0        # 4x M3 tapped through the 3 mm plate, your link bolts here
+                             # (screw tips must not stand more than 1 mm past the plate's rear face)
 USER_PILOT_D = 6.0           # optional H7 centring hole in the output face
 
 # --------------------------------------------------------------------------
@@ -171,10 +173,46 @@ SIDE_MOUNT_BEHIND_FRONT = 6.0   # main housing: hole line this far behind its fr
 BAY_WINDOW_W = 24.0          # cable / lightening windows in all four walls of the electronics bay
 MOTOR_WIRE_SLOT = (15.0, 19.5, -110.0, -70.0)   # r_in, r_out, from, to (deg): motor leads
 COVER_SCREW_XY = 21.0        # 4x M2 x 5 countersunk into the housing's rear face
-OUTPUT_BOSS_D = 29.0         # boss on the back of the output plate, clamps on the carrier shaft
+OUTPUT_BOSS_D = 26.0         # boss on the back of the output plate, clamps on the carrier shaft;
+                             # 0.5 mm inside the M3 threads so the tap's run-out misses it
 HUB_BOSS_D = 6.2             # longer bond on the sun shank; clears the screw heads
 HUB_BOND_GAP = 0.05          # diametral gap for Loctite 638
 JIG_SUN_BORE = 7.32          # centring jig QDD48-901 fits over the sun's 7.30 tip circle
+
+# Fasteners per actuator (the BOM and the assembly drawing read this list).
+# Lengths assume the MEASURE values above; check thread depths in the real motor.
+FASTENERS = [
+    dict(item="M2.5 x 12 countersunk socket screw, ISO 10642, A2 or 10.9", qty=4, variants="GT",
+         where="ring housing 102 to main housing 101 (corners)"),
+    dict(item="M2.5 x 8 countersunk socket screw, ISO 10642, 10.9", qty=4, variants="GT",
+         where="output plate 203 to carrier shaft 201"),
+    dict(item="M2 x 4 button head socket screw, ISO 7380, A2", qty=4, variants="GT",
+         where="lip plate 103 to ring housing 102"),
+    dict(item="M2 x 5 countersunk socket screw, ISO 10642, A2", qty=4, variants="GT",
+         where="rear cover 104 to main housing 101"),
+    dict(item="M2.5 x 5 socket head cap screw, ISO 4762 (DIN 912), A2", qty=4, variants="GT",
+         where="moteus-c1 to the bay standoffs"),
+    dict(item="M2.5 x 6 socket head cap screw, ISO 4762 (DIN 912), A2", qty=2, variants="GT",
+         where="MA600 cap 105 to main housing 101"),
+    dict(item="M2 x 3 pan head machine screw, ISO 7045, A2", qty=2, variants="GT",
+         where="MA600 board to the printed shelf of cap 105 (self-tapping into the plastic)"),
+    dict(item="M3 x 6 low-head socket cap screw, DIN 7984, 8.8", qty=4, variants="GT",
+         where="motor base through the bulkhead (must not reach the windings)"),
+    dict(item="M2.5 x 5 low-head socket cap screw, DIN 7984, 8.8", qty=4, variants="G",
+         where="rotor hub 206G to the GM3506 rotor"),
+    dict(item="M3 x 5 low-head socket cap screw, DIN 7984, 8.8", qty=4, variants="T",
+         where="rotor hub 206T to the MN3508 prop mount"),
+    dict(item="Dowel pin 3 m6 x 8, ISO 8734, hardened", qty=1, variants="GT",
+         where="carrier shaft 201 to output plate 203 (torque key)"),
+    dict(item="Needle roller 4 x 13.8, ISO 3096 / DIN 5402, grade G2", qty=3, variants="GT",
+         where="planet pins: pressed into 201, bonded into 202"),
+]
+ADHESIVES = [
+    ("Loctite 638 (retaining, high strength)", "sun rod into rotor hub; magnet holder 207; ring magnet on 202"),
+    ("Loctite 641 (retaining, medium strength, removable)", "6706ZZ inner rings on 201; dowel pin in 201"),
+    ("Loctite 648 (retaining, high temperature)", "needle-roller pins into rear plate 202"),
+    ("Loctite 243 (threadlocker, medium)", "all screws into metal"),
+]
 
 # --------------------------------------------------------------------------
 # Motor controller and its encoder magnet

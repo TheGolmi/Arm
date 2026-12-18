@@ -1,6 +1,6 @@
 {
  "G": {
-  "total_g": 317.4,
+  "total_g": 316.6,
   "parts": {
    "QDD48-101G": {
     "title": "Main housing (G)",
@@ -12,7 +12,7 @@
     "title": "Ring housing (ring gear 72T + bearing seat)",
     "kind": "MTS",
     "qty": 1,
-    "each_g": 37.76
+    "each_g": 37.58
    },
    "QDD48-103": {
     "title": "Bearing lip plate",
@@ -48,7 +48,7 @@
     "title": "Output plate",
     "kind": "MTS",
     "qty": 1,
-    "each_g": 11.56
+    "each_g": 11.02
    },
    "QDD48-204": {
     "title": "Planet gear 30T",
@@ -116,11 +116,11 @@
     "qty": 6,
     "each_g": 0.6
    },
-   "PIN-4x14": {
-    "title": "Dowel pin ISO 8734 4 m6 x 14",
+   "PIN-4x13.8": {
+    "title": "Needle roller 4 x 13.8 (ISO 3096 G2)",
     "kind": "OTS",
     "qty": 3,
-    "each_g": 1.38
+    "each_g": 1.35
    },
    "PIN-3x8": {
     "title": "Dowel pin ISO 8734 3 m6 x 8",
@@ -136,7 +136,7 @@
   }
  },
  "T": {
-  "total_g": 333.2,
+  "total_g": 332.3,
   "parts": {
    "QDD48-101T": {
     "title": "Main housing (T)",
@@ -148,7 +148,7 @@
     "title": "Ring housing (ring gear 72T + bearing seat)",
     "kind": "MTS",
     "qty": 1,
-    "each_g": 37.76
+    "each_g": 37.58
    },
    "QDD48-103": {
     "title": "Bearing lip plate",
@@ -184,7 +184,7 @@
     "title": "Output plate",
     "kind": "MTS",
     "qty": 1,
-    "each_g": 11.56
+    "each_g": 11.02
    },
    "QDD48-204": {
     "title": "Planet gear 30T",
@@ -252,11 +252,11 @@
     "qty": 6,
     "each_g": 0.6
    },
-   "PIN-4x14": {
-    "title": "Dowel pin ISO 8734 4 m6 x 14",
+   "PIN-4x13.8": {
+    "title": "Needle roller 4 x 13.8 (ISO 3096 G2)",
     "kind": "OTS",
     "qty": 3,
-    "each_g": 1.38
+    "each_g": 1.35
    },
    "PIN-3x8": {
     "title": "Dowel pin ISO 8734 3 m6 x 8",

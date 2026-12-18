@@ -289,7 +289,7 @@ def main_housing(v: str) -> Part:
         holes.append(cyl_dir(TAP["M3"], P.SIDE_MOUNT_DEPTH, (t * P.SIDE_MOUNT_Y, -e, zm), (0, 1, 0)))
     body = cut_all(body, holes).clean()
     return Part(f"QDD48-101{v}", f"Main housing ({v})", "6061-T6 aluminium",
-                "Type II anodize, black; mask the register spigot (46 g6) and the 43 H7 bore",
+                "Type II anodize, black; mask the register spigot (46 g6)",
                 "CNC milling, 3+ set-ups", 1, body, [z_loc(0.0)], density=AL6061, color=C_HOUSING,
                 datum="z = 0 on the motor mounting face (front face of the bulkhead)",
                 notes=f"Bay standoffs {h_boss:.1f} mm tall.")
@@ -307,8 +307,8 @@ def ring_housing(v: str = "G") -> Part:
     blank = outer.cut(cyl(P.RING_TIP_D - 0.4, L + 0.2, -0.1))         # pre-bore for the EDM wire
     simple = outer.cut(cyl(P.MODULE * P.Z_RING, L + 0.2, -0.1))                 # pitch circle
     body = body.cut(common[0])
-    body = body.cut(tube(P.REGISTER_OD, P.REGISTER_ID, -0.1, P.REGISTER_H + 0.1))
-    holes = []
+    groove = tube(P.REGISTER_OD, P.REGISTER_GROOVE_ID, -0.1, P.REGISTER_H + 0.1)
+    holes = [groove]                           # the groove goes into the STEP blank and the simple model too
     for (x, y) in CORNERS:                     # countersunk from the flange's front face
         holes.append(cyl(CLEAR["M2.5"], t_len + 0.2, -0.1, x, y))
         holes.append(csk(5.0, t_len + 0.001, x, y))
@@ -430,6 +430,9 @@ def rear_plate(v: str = "G") -> Part:
                 density=AL7075, color=C_ALU, datum="z = 0 on the rear face (magnet side, under the spigot)")
 
 
+OUTPUT_PILOT_LEN = P.OUTPUT_PILOT_H - 0.2     # pilot never bottoms in the 1.5 deep recess
+
+
 def output_plate(v: str = "G") -> Part:
     """QDD48-203: the output flange your link bolts to."""
     s = P.stack("G")
@@ -437,7 +440,7 @@ def output_plate(v: str = "G") -> Part:
     T = P.OUTPUT_PLATE_T
     body = fuse_all([cyl(P.OUTPUT_PLATE_D, T, 0.0),
                      cyl(P.OUTPUT_BOSS_D, boss_h + 0.01, -boss_h),
-                     cyl(P.OUTPUT_PILOT_D, P.OUTPUT_PILOT_H + 0.01, -boss_h - P.OUTPUT_PILOT_H)])
+                     cyl(P.OUTPUT_PILOT_D, OUTPUT_PILOT_LEN + 0.01, -boss_h - OUTPUT_PILOT_LEN)])
     holes = []
     for a in (45, 135, 225, 315):
         x, y = polar(P.OUTPUT_SCREW_PCD / 2, a)
@@ -445,12 +448,11 @@ def output_plate(v: str = "G") -> Part:
         holes.append(csk(5.0, T + 0.001, x, y))
     dd, dr, da = P.OUTPUT_DOWEL
     holes.append(cyl(dd, T + boss_h + 0.2, -boss_h - 0.1, *polar(dr, da)))
-    holes += [cyl(TAP["M3"], P.USER_THREAD_DEPTH + 0.01, T - P.USER_THREAD_DEPTH, *polar(P.USER_SCREW_PCD / 2, a))
-              for a in (0, 90, 180, 270)]
+    holes += [cyl(TAP["M3"], T + 0.2, -0.1, *polar(P.USER_SCREW_PCD / 2, a)) for a in (0, 90, 180, 270)]
     holes.append(cyl(P.USER_PILOT_D, 2.0 + 0.01, T - 2.0))
     body = cut_all(body, holes).clean()
     return Part("QDD48-203", "Output plate", "7075-T6 aluminium",
-                "Type II anodize, black; mask the 10 g6 pilot", "CNC turning + drilling", 1, body,
+                "Clear chemical film (MIL-DTL-5541 Type II) or bare", "CNC turning + drilling", 1, body,
                 [z_loc(P.stack(v)["output_plate_rear"])], density=AL7075, color=C_HOUSING,
                 datum="z = 0 on the rear face of the flange (the boss and pilot are at z < 0)")
 
@@ -599,7 +601,7 @@ def ots_parts(v: str) -> list[Part]:
     ots("BRG-PLANET", pb.code, tube(pb.D, pb.d, 0.0, pb.B), locs, pb.mass, C_BRG)
     pin_z0 = s["carrier_rear"] + P.PIN_DEPTH_CARRIER - P.PIN_L
     locs = [z_loc(pin_z0, *polar(P.CENTER_DIST, 360.0 * i / P.N_PLANETS)) for i in range(P.N_PLANETS)]
-    ots("PIN-4x14", "Dowel pin ISO 8734 4 m6 x 14", cyl(P.PIN_D, P.PIN_L), locs, 1.38, C_STEEL)
+    ots("PIN-4x13.8", "Needle roller 4 x 13.8 (ISO 3096 G2)", cyl(P.PIN_D, P.PIN_L), locs, 1.35, C_STEEL)
     dd, dr, da = P.OUTPUT_DOWEL
     ots("PIN-3x8", "Dowel pin ISO 8734 3 m6 x 8", cyl(dd, 8.0),
         [z_loc(s["output_face"] - 8.0 - 0.3, *polar(dr, da))], 0.44, C_STEEL)

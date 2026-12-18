@@ -2,7 +2,7 @@
  "QDD48-101G": {
   "title": "Main housing (G)",
   "material": "6061-T6 aluminium",
-  "finish": "Type II anodize, black; mask the register spigot (46 g6) and the 43 H7 bore",
+  "finish": "Type II anodize, black; mask the register spigot (46 g6)",
   "process": "CNC milling, 3+ set-ups",
   "qty": 1,
   "mass_g": 76.95,
@@ -16,7 +16,7 @@
  "QDD48-101T": {
   "title": "Main housing (T)",
   "material": "6061-T6 aluminium",
-  "finish": "Type II anodize, black; mask the register spigot (46 g6) and the 43 H7 bore",
+  "finish": "Type II anodize, black; mask the register spigot (46 g6)",
   "process": "CNC milling, 3+ set-ups",
   "qty": 1,
   "mass_g": 87.95,
@@ -33,7 +33,7 @@
   "finish": "Chemical film (MIL-DTL-5541 Type II) or bare. Do not anodize.",
   "process": "CNC milling/turning, then wire-EDM teeth (QDD48-102_ring_72T_internal.dxf)",
   "qty": 1,
-  "mass_g": 37.76,
+  "mass_g": 37.58,
   "datum": "z = 0 on the rear face (the face with the register groove)",
   "notes": "STEP = blank as it leaves the CNC shop (centre pre-bored for the EDM wire); teeth from the DXF.",
   "files": [
@@ -129,10 +129,10 @@
  "QDD48-203": {
   "title": "Output plate",
   "material": "7075-T6 aluminium",
-  "finish": "Type II anodize, black; mask the 10 g6 pilot",
+  "finish": "Clear chemical film (MIL-DTL-5541 Type II) or bare",
   "process": "CNC turning + drilling",
   "qty": 1,
-  "mass_g": 11.56,
+  "mass_g": 11.02,
   "datum": "z = 0 on the rear face of the flange (the boss and pilot are at z < 0)",
   "notes": "",
   "files": [
